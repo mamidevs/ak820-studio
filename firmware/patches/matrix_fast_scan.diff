@@ -1,0 +1,74 @@
+diff --git a/drivers/led/sn32f2xx.c b/drivers/led/sn32f2xx.c
+index 01d04da..9d14c81 100644
+--- a/drivers/led/sn32f2xx.c
++++ b/drivers/led/sn32f2xx.c
+@@ -107,7 +107,19 @@ static matrix_row_t row_shifter = MATRIX_ROW_SHIFTER;
+ extern matrix_row_t  raw_matrix[MATRIX_ROWS];    // raw values
+ extern matrix_row_t  matrix[MATRIX_ROWS];        // debounced values
+ static matrix_row_t  shared_matrix[MATRIX_ROWS]; // scan values
++#    if defined(SN32F2XX_MATRIX_FAST_SCAN) && (DIODE_DIRECTION == COL2ROW) && (SN32F2XX_PWM_DIRECTION == COL2ROW)
++/* Fast scan: key rows are read on their own counter instead of following the
++ * LED row the PWM is on. Stock reads one key row every ROW_CHANNELS periods, so
++ * a full pass takes ROWS_HW periods (18 x ~0.46 ms = ~8 ms on an F290 with 6
++ * rows). Here every period reads scan_rows_per_tick rows while the LED output
++ * is already disabled for the scan, so a pass takes ROWS/scan_rows_per_tick
++ * periods and no row is skipped when the main loop is late. */
++#        define SN32F2XX_FAST_SCAN_ACTIVE 1
++static volatile uint8_t scan_rows_per_tick = 1;
++static uint8_t          scan_row           = 0;
++#    else
+ static volatile bool matrix_locked  = false;     // matrix update check
++#    endif
+ static volatile bool matrix_scanned = false;
+ #endif // SHARED MATRIX
+ // +1 so the up-counter's period is MAXIMUM_BRIGHTNESS+1 ticks: pwm_lld_start
+@@ -358,6 +370,26 @@ static void shared_matrix_rgb_enable(void) {
+ }
+ 
+ #if defined(SHARED_MATRIX)
++#    if defined(SN32F2XX_FAST_SCAN_ACTIVE)
++void sn32f2xx_set_scan_rows(uint8_t rows) {
++    if (rows == 0) rows = 1;
++    if (rows > ROWS_PER_HAND) rows = ROWS_PER_HAND;
++    scan_rows_per_tick = rows;
++}
++
++static void shared_matrix_scan_keys(matrix_row_t current_matrix[], uint8_t current_key, uint8_t last_key) {
++    (void)current_key;
++    (void)last_key;
++    // Hold until the main loop consumed the previous tick (matrix_scan_custom),
++    // so a late loop delays the read instead of dropping a row for a whole pass.
++    if (matrix_scanned) return;
++    for (uint8_t n = 0; n < scan_rows_per_tick; n++) {
++        matrix_read_cols_on_row(current_matrix, scan_row);
++        if (++scan_row >= ROWS_PER_HAND) scan_row = 0;
++    }
++    matrix_scanned = true;
++}
++#    else
+ static void shared_matrix_scan_keys(matrix_row_t current_matrix[], uint8_t current_key, uint8_t last_key) {
+     // Scan the key matrix row or col, depending on DIODE_DIRECTION
+     static uint8_t first_scanned;
+@@ -396,6 +428,7 @@ static void shared_matrix_scan_keys(matrix_row_t current_matrix[], uint8_t curre
+         }
+     }
+ }
++#    endif // SN32F2XX_FAST_SCAN_ACTIVE
+ #endif // SHARED_MATRIX
+ 
+ #if (SN32F2XX_PWM_DIRECTION == COL2ROW)
+diff --git a/drivers/led/sn32f2xx.h b/drivers/led/sn32f2xx.h
+index 5b541a1..f6e2527 100644
+--- a/drivers/led/sn32f2xx.h
++++ b/drivers/led/sn32f2xx.h
+@@ -76,5 +76,10 @@
+ 
+ void sn32f2xx_init(void);
+ void sn32f2xx_flush(void);
++#if defined(SN32F2XX_MATRIX_FAST_SCAN)
++/* Shared-matrix fast scan (COL2ROW boards): key rows read per LED PWM period,
++ * 1..MATRIX_ROWS. Runtime so a game mode can trade LED duty for latency. */
++void sn32f2xx_set_scan_rows(uint8_t rows);
++#endif
+ void sn32f2xx_set_color(int index, uint8_t r, uint8_t g, uint8_t b);
+ void sn32f2xx_set_color_all(uint8_t r, uint8_t g, uint8_t b);

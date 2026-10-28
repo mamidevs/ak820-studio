@@ -29,10 +29,11 @@ typedef enum {
     APP_PAGE_DEVICE,
     APP_PAGE_SHORTCUTS,
     APP_PAGE_LINK,
+    APP_PAGE_GAME,
     APP_PAGE_COUNT
 } app_page_t;
 
-#define APP_MENU_ITEM_COUNT 9u /* every page except BOOT and MENU */
+#define APP_MENU_ITEM_COUNT 10u /* every page except BOOT and MENU */
 
 typedef enum {
     APP_EVENT_TICK = 0,
@@ -83,8 +84,17 @@ typedef enum {
     APP_ACTION_ROUTE_24G,
     APP_ACTION_PAIR,              /* pair the active Bluetooth slot */
     APP_ACTION_OS_MAC,            /* Mac key layout (default layer) */
-    APP_ACTION_OS_WINDOWS
+    APP_ACTION_OS_WINDOWS,
+    APP_ACTION_GAME_TOGGLE,       /* enter/leave game mode */
+    APP_ACTION_GAME_FLAGS         /* amount = new APP_GAME_* option bits */
 } app_action_t;
+
+/* Game mode option bits (device.game_flags); bit 0 mirrors game_mode itself. */
+#define APP_GAME_ON         0x01u
+#define APP_GAME_AUTO_24G   0x02u
+#define APP_GAME_SOCD       0x04u
+#define APP_GAME_WIN_LAYOUT 0x08u
+#define APP_GAME_RGB_STATIC 0x10u
 
 typedef struct {
     app_action_t action;
@@ -101,7 +111,10 @@ typedef enum {
     APP_KNOB_COUNT
 } app_knob_mode_t;
 
-typedef enum { APP_FACE_RINGS = 0, APP_FACE_CLOCK, APP_FACE_COUNT } app_face_t;
+/* Home faces. Codex/Claude quota rings left the home screen: that data only
+ * arrives over the USB cable, and the keyboard mostly lives on Bluetooth and
+ * the dongle. An uploaded GIF, when shown, replaces either face. */
+typedef enum { APP_FACE_CLOCK = 0, APP_FACE_STATUS, APP_FACE_COUNT } app_face_t;
 
 typedef enum {
     APP_FX_OTHER = 0,
@@ -158,6 +171,8 @@ typedef struct {
     uint8_t os;               /* app_os_t, from the Mac/Windows switch. */
     bool media_available;     /* An uploaded GIF exists. */
     bool media_show;
+    bool game_mode;           /* Game mode is on: static home face, no GIF. */
+    uint8_t game_flags;       /* APP_GAME_* option bits. */
 } app_device_snapshot_t;
 
 typedef struct {
@@ -205,6 +220,8 @@ bool app_menu_set_claude_snapshot(app_menu_t *app, const app_usage_snapshot_t *s
 void app_menu_set_device_snapshot(app_menu_t *app, const app_device_snapshot_t *snapshot);
 void app_menu_set_rgb_snapshot(app_menu_t *app, const app_rgb_snapshot_t *snapshot);
 bool app_menu_set_clock(app_menu_t *app, uint32_t epoch, int16_t offset_minutes);
+/* Game mode changed outside the menu (Fn+G, slider): update and toast. */
+void app_menu_toast_game(app_menu_t *app, bool on);
 uint32_t app_menu_now_epoch(const app_menu_t *app);
 const char *app_menu_page_name(app_page_t page);
 const char *app_menu_item_name(uint8_t index);

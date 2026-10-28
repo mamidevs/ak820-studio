@@ -7,7 +7,8 @@
 enum app_keycodes {
     APP_KNOB = AK820PRO_SAFE_RANGE,
     APP_KNOB_CCW,
-    APP_KNOB_CW
+    APP_KNOB_CW,
+    GAME_TOG /* Fn+G: game mode on/off (app_menu/game_mode.c) */
 };
 
 void app_qmk_bind(app_menu_t *app);

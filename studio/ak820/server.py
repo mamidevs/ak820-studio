@@ -31,11 +31,14 @@ CAPABILITIES = {
     'integrations': {'codex':False, 'claude_code':False},
 }
 ID_PATTERN = re.compile(r'^[a-f0-9]{24}$')
-# GIF upload to QMK writes external flash at 0xCE0000 and has not been run on
-# the keyboard yet. It stays off, as it was on live-v1, until a separate
-# hardware test; showing/hiding an already stored GIF is unaffected.
-QMK_MEDIA_UPLOAD_ENABLED = False
-QMK_MEDIA_REASON = 'QMK görsel yükleme donanımda henüz doğrulanmadı; ayrı test adımıyla açılacak.'
+# GIF upload to QMK writes the dedicated media region of the external flash
+# (0xCE0000, firmware-enforced floor; checksum-verified before the header is
+# committed). The path is enabled for the home-screen GIF; it has not yet been
+# exercised on a keyboard, so the UI keeps saying so. Set AK820_QMK_MEDIA=0 to
+# force it off again. Showing/hiding an already stored GIF is unaffected.
+QMK_MEDIA_UPLOAD_ENABLED = os.environ.get('AK820_QMK_MEDIA','1') != '0'
+QMK_MEDIA_REASON = 'QMK görsel yükleme AK820_QMK_MEDIA=0 ile kapatıldı.'
+QMK_MEDIA_NOTE = 'Harici belleğe yazma yolu donanımda henüz doğrulanmadı; ilk gönderimde klavyeyi izleyin.'
 
 
 
@@ -117,6 +120,8 @@ class App:
             capabilities['screen'].update(max_frames=96,min_frame_ms=100,physical_still_verified=False,physical_animation_verified=False)
             if modern and not QMK_MEDIA_UPLOAD_ENABLED:
                 capabilities['screen'].update(available=False,hardware_send_available=False,reason=QMK_MEDIA_REASON)
+            elif modern:
+                capabilities['screen']['note']=QMK_MEDIA_NOTE
             capabilities['rgb']['physical_verified']=False
             if modern:
                 from .qmk_rgb import capabilities as rgb_capabilities

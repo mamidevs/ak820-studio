@@ -1,6 +1,6 @@
 # AK820 Studio — kullanım ve durum
 
-Bu depo, AJAZZ AK820 Pro için hazırlanan yerel macOS panelini ve özel QMK ekran kaynaklarını içerir. Arayüz Türkçedir. Güncel kaynak tabanı **studio-v3.2**; bu sürümün 11 Ekim 2026'da tek bir cihazda yükleme checksum'u ve canlı USB köprüsü doğrulanmıştır. Başka cihaz revizyonları için uyumluluk garantisi verilmez.
+Bu depo, AJAZZ AK820 Pro için hazırlanan yerel macOS panelini ve özel QMK ekran kaynaklarını içerir. Arayüz Türkçedir. Donanımda son doğrulanan sürüm **studio-v3.2**; 11 Ekim 2026'da tek bir cihazda yükleme checksum'u ve canlı USB köprüsü doğrulanmıştır. Güncel kaynak **studio-v3.3** (oyun modu, yeni ana ekran yüzleri) CPU testlerinden geçer ama **henüz klavyeye yüklenmedi**; özellikle yazılımla 2.4 GHz'e geçiş ve hızlı matris taraması donanımda denenmelidir. Başka cihaz revizyonları için uyumluluk garantisi verilmez.
 
 ## Başlatma
 
@@ -19,13 +19,26 @@ Panel: [127.0.0.1:8765](http://127.0.0.1:8765). Kurulumdan sonra `AK820 Studio.c
 ## Klavye
 
 - Fn + düğmeye basma menüyü açar/kapatır. Çevirme seçimi, basma ilgili sayfayı açmayı sağlar.
-- Ana ekranda halkalar/saat yüzü, Codex/Claude sayfaları, pil ve bağlantı bilgileri bulunur.
+- Ana ekranda saat yüzü veya durum yüzü (pil, bağlantı, sistem, Studio) bulunur; Fn + çevir ile değişir. Yüklü bir GIF varsa Fn + Del ile ana ekranın yerine oynar. Codex/Claude kotaları ana ekrandan kaldırıldı; menüdeki kendi sayfalarında kalır.
 - Işık sayfası klavyenin RGB ayarlarını yönetir; düğme modu ve ekran ayarları da menüdedir.
 - Canlı kullanım verisi USB kablosu üzerinden gider. Bluetooth/2.4 GHz bu veri kanalını taşımaz; kablo yokken önceki veri eskimiş olarak gösterilir.
 
+## Oyun modu
+
+**Fn + G** veya menüdeki **Oyun** sayfası açar/kapatır; durum EEPROM'da saklanır. Açılınca:
+
+- Klavye yazılımla **2.4 GHz alıcıya** geçer (çıkınca önceki Bluetooth yuvasına döner). Slider fiziksel olarak Bluetooth'ta kalsa da komut CH582F modülüne gider; bu geçiş donanımda henüz doğrulanmadı. "Oto 2.4G" açıkken slider'ı 2.4G'ye almak da oyun modunu açar, başka konuma almak kapatır.
+- Mac düzenindeyse **Windows katmanı** geçici olarak etkin olur (EEPROM'a yazılmaz) ve **Win tuşu kilitlenir**; çıkınca anahtar konumu geri gelir.
+- RGB efekti **tek renge** sabitlenir, LCD'de sakin bir "OYUN" yüzü durur; GIF ve saat çizimi yapılmaz.
+- Tuş matrisi her LED PWM periyodunda **2 satır** okunur (tam tur ~1,4 ms; oyun modu dışında 1 satır, ~2,8 ms; eski firmware ~8 ms).
+- **Snap Tap (SOCD)** isteğe bağlı ve varsayılan kapalı: A/D ve W/S çiftlerinde son basılan tuş kazanır, bırakınca basılı duran diğeri geri gelir. Valve CS2'de bunu yasaklıyor; açmadan önce oynadığınız oyunun kurallarına bakın.
+- Tüm modlarda debounce artık `asym_eager_defer_pk`: basış ilk temasta raporlanır, bırakış 5 ms ertelenir.
+
+Rapid trigger bu klavyede yazılımla mümkün değil: mekanik switch yalnız temas var/yok bilgisi verir, analog gidiş yolu ölçülemez. Ayrıntılı gecikme analizi: [GAME-MODE-ARASTIRMA.md](GAME-MODE-ARASTIRMA.md).
+
 ## Açık sınırlar
 
-**QMK'ye görsel/GIF gönderme kapalıdır.** Deneysel aktarım kodu kaynakta bulunsa da harici belleğe yazma yolu donanımda doğrulanmamıştır. Görsel düzenleme ve önizleme kullanılabilir. Stok firmware'de daha önce doğrulanan görsel/RGB davranışı yeni QMK için doğrulama sayılmaz.
+**QMK'ye görsel/GIF gönderme açık ama donanımda doğrulanmadı.** Aktarım yalnız firmware'in ayırdığı harici bellek bölgesine (0xCE0000) yazar ve başlığı checksum tutunca etkinleştirir; yine de hiçbir klavyede çalıştırılmadı. İlk gönderimde klavyeyi izleyin; `AK820_QMK_MEDIA=0` ile yeniden kapatılabilir. Belleğe yazılan GIF Bluetooth ve 2.4 GHz'de de oynar (yükleme yalnız USB ile). Stok firmware'de daha önce doğrulanan görsel/RGB davranışı yeni QMK için doğrulama sayılmaz.
 
 **QMK RGB ayarları klavye ekranından yapılır.** Masaüstü QMK RGB adaptörü kullanılabilirlik bildirmez. Claude kullanım pencereleri hesap/istemci verisine bağlıdır; eksik pencere sıfır olarak gösterilmez. Ekrandaki bazı kablosuz geçiş/eşleştirme ve bilgisayar medya eylemlerinin cihaz bazında doğrulanması gerekir.
 

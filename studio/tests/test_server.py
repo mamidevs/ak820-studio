@@ -130,16 +130,33 @@ if __name__=='__main__': unittest.main()
 
 
 class QmkMediaGateTests(unittest.TestCase):
-    def test_unverified_qmk_upload_stays_off(self):
+    def test_qmk_upload_enabled_with_hardware_note(self):
         import ak820.server as server
-        self.assertFalse(server.QMK_MEDIA_UPLOAD_ENABLED)
+        self.assertTrue(server.QMK_MEDIA_UPLOAD_ENABLED)
         with tempfile.TemporaryDirectory() as d:
             app=server.App(d)
             app.device=lambda:{'connected':True,'firmware':'qmk'}
             app.live.supports_v2=lambda:True
             state=app.state()
-            self.assertFalse(state['capabilities']['screen']['available'])
-            self.assertIn('doğrulanmadı',state['capabilities']['screen']['reason'])
-            (app.path/'renders'/('a'*24+'.bin')).write_bytes(b'x')
-            with self.assertRaises(ConnectionError):app.send({'render_id':'a'*24})
-            self.assertEqual(list((app.path/'transfers').iterdir()),[])
+            self.assertTrue(state['capabilities']['screen']['available'])
+            self.assertTrue(state['capabilities']['screen']['hardware_send_available'])
+            self.assertFalse(state['capabilities']['screen']['physical_animation_verified'])
+            self.assertIn('doğrulanmadı',state['capabilities']['screen']['note'])
+
+    def test_qmk_upload_can_be_forced_off(self):
+        import ak820.server as server
+        original=server.QMK_MEDIA_UPLOAD_ENABLED
+        server.QMK_MEDIA_UPLOAD_ENABLED=False
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                app=server.App(d)
+                app.device=lambda:{'connected':True,'firmware':'qmk'}
+                app.live.supports_v2=lambda:True
+                state=app.state()
+                self.assertFalse(state['capabilities']['screen']['available'])
+                self.assertIn('kapatıldı',state['capabilities']['screen']['reason'])
+                (app.path/'renders'/('a'*24+'.bin')).write_bytes(b'x')
+                with self.assertRaises(ConnectionError):app.send({'render_id':'a'*24})
+                self.assertEqual(list((app.path/'transfers').iterdir()),[])
+        finally:
+            server.QMK_MEDIA_UPLOAD_ENABLED=original

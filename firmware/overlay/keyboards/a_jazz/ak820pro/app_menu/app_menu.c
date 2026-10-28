@@ -30,6 +30,7 @@ enum {
     OK = C565(0x4A, 0xDE, 0x80),
     WARN = C565(0xFB, 0xBF, 0x24),
     DANGER = C565(0xF8, 0x71, 0x71),
+    RED = C565(0xF4, 0x3F, 0x5E),
 };
 
 enum { F_SMALL = APP_FONT_SMALL, F_BODY = APP_FONT_BODY, F_TITLE = APP_FONT_TITLE, F_BIG = APP_FONT_BIG, F_CLOCK = APP_FONT_CLOCK };
@@ -42,7 +43,8 @@ typedef struct {
 } item_t;
 
 static const item_t items[APP_MENU_ITEM_COUNT] = {
-    {APP_PAGE_HOME, "Ana ekran", "Ana ekran", "Halkalar ve saat", APP_ICON_HOME, LIME},
+    {APP_PAGE_HOME, "Ana ekran", "Ana ekran", "Saat · durum · GIF", APP_ICON_HOME, LIME},
+    {APP_PAGE_GAME, "Oyun modu", "Oyun", "2.4G · Snap Tap · hız", APP_ICON_SPEED, RED},
     {APP_PAGE_CODEX, "Codex", "Codex", "5 saat · 7 gün kalan", APP_ICON_CODEX, CYAN},
     {APP_PAGE_CLAUDE, "Claude Code", "Claude", "5 saat · 7 gün kalan", APP_ICON_CLAUDE, CORAL},
     {APP_PAGE_LIGHT, "Işık", "Işık", "Efekt · renk · parlaklık", APP_ICON_LIGHT, AMBER},
@@ -75,7 +77,7 @@ static const uint8_t sleep_choices[] = {0, 1, 5, 15, 30};
 enum { /* toast kinds */
     T_NONE = 0, T_VOL_UP, T_VOL_DOWN, T_MUTE, T_NEXT, T_PREV, T_PLAY,
     T_BRIGHT_UP, T_BRIGHT_DOWN, T_LIGHT_VAL, T_LIGHT_TOGGLE, T_ZOOM_IN,
-    T_ZOOM_OUT, T_ZOOM_RESET, T_FACE, T_NO_ACTION
+    T_ZOOM_OUT, T_ZOOM_RESET, T_FACE, T_NO_ACTION, T_GAME_ON, T_GAME_OFF
 };
 
 /* ------------------------------------------------------------------ state */
@@ -114,6 +116,7 @@ uint8_t app_menu_row_count(app_page_t page) {
         case APP_PAGE_KNOB: return 1 + APP_KNOB_COUNT;
         case APP_PAGE_DISPLAY: return 5;
         case APP_PAGE_LINK: return 8;
+        case APP_PAGE_GAME: return 6;
         default: return 1;
     }
 }
@@ -194,6 +197,16 @@ bool app_menu_set_clock(app_menu_t *app, uint32_t epoch, int16_t offset_minutes)
     /* Studio re-sends the time every cycle; only a new minute is news. */
     if (app->clock_minute != before) app->dirty = true;
     return true;
+}
+
+static void toast(app_menu_t *app, uint8_t kind);
+
+void app_menu_toast_game(app_menu_t *app, bool on) {
+    if (!app) return;
+    app->device.game_mode = on;
+    app->dirty = true;
+    /* Only the home screen carries toasts; a list page shows its toggle. */
+    if (!app->menu_active && app->page == APP_PAGE_HOME) toast(app, on ? T_GAME_ON : T_GAME_OFF);
 }
 
 uint32_t app_menu_now_epoch(const app_menu_t *app) {
@@ -364,6 +377,21 @@ static app_event_result_t activate_row(app_menu_t *app) {
                 app->editing = true;
             }
             break;
+        case APP_PAGE_GAME: {
+            /* Rows: 1 the mode, 2..5 its options. The snapshot is updated here
+             * so the toggle answers at once; the firmware confirms within its
+             * next device sample. */
+            static const uint8_t bits[] = {0, 0, APP_GAME_AUTO_24G, APP_GAME_SOCD, APP_GAME_WIN_LAYOUT, APP_GAME_RGB_STATIC};
+            if (app->focus == 1) {
+                app->device.game_mode = !app->device.game_mode;
+                return act(APP_ACTION_GAME_TOGGLE, 1);
+            }
+            if (app->focus >= 2 && app->focus <= 5) {
+                app->device.game_flags ^= bits[app->focus];
+                return act(APP_ACTION_GAME_FLAGS, app->device.game_flags);
+            }
+            break;
+        }
         default:
             break;
     }
@@ -459,7 +487,7 @@ app_event_result_t app_menu_handle(app_menu_t *app, app_event_t event) {
             } else if (app->page == APP_PAGE_CODEX || app->page == APP_PAGE_CLAUDE) {
                 /* The two quota pages flip like cards. */
                 const app_page_t next = app->page == APP_PAGE_CODEX ? APP_PAGE_CLAUDE : APP_PAGE_CODEX;
-                app->selected = next == APP_PAGE_CODEX ? 1u : 2u;
+                for (uint8_t i = 0; i < APP_MENU_ITEM_COUNT; i++) if (items[i].page == next) app->selected = i;
                 go(app, next);
             }
             break;
@@ -488,9 +516,6 @@ static void rrect(app_menu_t *app, int16_t x, int16_t y, uint16_t w, uint16_t h,
     if (app->renderer.rrect) app->renderer.rrect(app->renderer_user, x, y, w, h, r, c);
     else rect(app, x, y, w, h, c);
 }
-static void ring(app_menu_t *app, int16_t x, int16_t y, uint8_t d, uint8_t t, uint16_t permille, uint16_t c) {
-    if (permille && app->renderer.ring) app->renderer.ring(app->renderer_user, x, y, d, t, permille, c);
-}
 static void icon(app_menu_t *app, uint8_t id, int16_t x, int16_t y, uint8_t size, uint16_t c) {
     if (app->renderer.icon) app->renderer.icon(app->renderer_user, x, y, id, size, c);
 }
@@ -505,9 +530,6 @@ static void center(app_menu_t *app, int16_t cx, int16_t y, const char *s, uint16
     text(app, (int16_t)(cx - width(s, font) / 2), y, s, c, font);
 }
 /* y of a text box whose capitals/digits are centred on cy. */
-static int16_t cap_y(int16_t cy, uint8_t font) {
-    return (int16_t)(cy - (app_font_cap_top(font) + app_font_cap_bottom(font) + 1) / 2);
-}
 static void outline(app_menu_t *app, int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t r, uint16_t stroke, uint16_t fill) {
     rrect(app, x, y, w, h, r, stroke);
     rrect(app, (int16_t)(x + 1), (int16_t)(y + 1), (uint16_t)(w - 2), (uint16_t)(h - 2), (uint8_t)(r ? r - 1 : 0), fill);
@@ -555,14 +577,6 @@ static void countdown(const app_menu_t *app, uint32_t reset, char *b, size_t siz
     else if (minutes >= 1440u) (void)snprintf(b, size, "%lug %lusa", (unsigned long)(minutes / 1440u), (unsigned long)((minutes % 1440u) / 60u));
     else if (minutes >= 60u) (void)snprintf(b, size, "%lusa %ludk", (unsigned long)(minutes / 60u), (unsigned long)(minutes % 60u));
     else (void)snprintf(b, size, "%ludk", (unsigned long)minutes);
-}
-
-static void age_label(uint32_t age, char *b, size_t size) {
-    if (age == UINT32_MAX) (void)snprintf(b, size, "Eski veri");
-    else if (age < 60u) (void)snprintf(b, size, "Az önce");
-    else if (age < 3600u) (void)snprintf(b, size, "%lu dk önce", (unsigned long)(age / 60u));
-    else if (age < 86400u) (void)snprintf(b, size, "%lu sa önce", (unsigned long)(age / 3600u));
-    else (void)snprintf(b, size, "%lu gün önce", (unsigned long)(age / 86400u));
 }
 
 static uint16_t quota_color(uint8_t remaining, uint16_t accent) {
@@ -630,97 +644,22 @@ static void status_bar(app_menu_t *app, bool show_clock) {
     }
 }
 
-/* Big remaining number with a small % sign, centred on cx/cy. */
-static void percent_label(app_menu_t *app, int16_t cx, int16_t cy, uint8_t remaining, uint16_t c, uint8_t font) {
-    char b[8];
-    (void)snprintf(b, sizeof(b), "%u", remaining);
-    const int16_t w = (int16_t)(width(b, font) + 1 + width("%", F_SMALL));
-    const int16_t x = (int16_t)(cx - w / 2), y = cap_y(cy, font);
-    text(app, x, y, b, c, font);
-    const int16_t baseline = (int16_t)(y + app_font_baseline(font));
-    text(app, (int16_t)(x + width(b, font) + 1), (int16_t)(baseline - app_font_baseline(F_SMALL)), "%", c, F_SMALL);
+/* Short route/layout words for the home faces ("BT 2 · Windows"). */
+static void route_short(const app_device_snapshot_t *d, char *b, size_t size) {
+    if (d->route == 1) (void)snprintf(b, size, "BT %u", d->slot <= 3 ? d->slot : 0);
+    else (void)snprintf(b, size, "%s", d->route == 0 ? "USB" : d->route == 2 ? "2.4G" : "—");
+}
+static const char *os_name(const app_device_snapshot_t *d) {
+    return d->os == APP_OS_MAC ? "macOS" : d->os == APP_OS_WINDOWS ? "Windows" : "—";
 }
 
-/* The window a ring shows: 5 hours when the source reports it, otherwise the
- * weekly one, so a provider that only reports one window never wastes the ring. */
-typedef struct {
-    bool available;
-    uint8_t remaining;
-    uint32_t reset;
-    const char *label;
-} window_t;
-
-static void windows(const app_usage_snapshot_t *s, window_t *primary, window_t *other) {
-    const window_t five = {s->short_available, (uint8_t)(100u - s->short_used_percent), s->short_resets_at, "5 sa"};
-    const window_t week = {s->weekly_available, (uint8_t)(100u - s->weekly_used_percent), s->weekly_resets_at, "7 gün"};
-    const bool five_first = s->short_available || !s->weekly_available;
-    *primary = five_first ? five : week;
-    *other = five_first ? week : five;
-}
-
-static void ring_tile(app_menu_t *app, int16_t x, const app_usage_snapshot_t *s, const char *name, uint8_t symbol, uint16_t accent) {
-    char b[20];
-    const int16_t y = 18, w = 60, h = 108;
-    const bool live = fresh(app, s), data = has_data(s);
-    window_t main, other;
-    windows(s, &main, &other);
-    rrect(app, x, y, (uint16_t)w, (uint16_t)h, 10, SURFACE);
-    /* Stale data swaps the brand symbol for a warning, never silently. */
-    if (data && !live) icon(app, APP_ICON_ALERT, (int16_t)(x + 7), (int16_t)(y + 7), 12, WARN);
-    else icon(app, symbol, (int16_t)(x + 7), (int16_t)(y + 7), 12, accent);
-    text(app, (int16_t)(x + 22), (int16_t)(y + 6), name, TEXT, F_SMALL);
-
-    const int16_t rx = (int16_t)(x + 6), ry = (int16_t)(y + 23), cx = (int16_t)(x + w / 2), cy = (int16_t)(ry + 24);
-    ring(app, rx, ry, 48, 5, 1000, TRACK);
-    if (main.available) {
-        const uint16_t color = live ? quota_color(main.remaining, accent) : mix(accent, SURFACE, 110);
-        ring(app, rx, ry, 48, 5, (uint16_t)(main.remaining * 10u), color);
-        center(app, cx, cap_y((int16_t)(cy - 10), F_SMALL), main.label, MUTED, F_SMALL);
-        percent_label(app, cx, (int16_t)(cy + 4), main.remaining, live ? TEXT : MUTED, F_BIG);
-    } else {
-        center(app, cx, cap_y(cy, F_BIG), "—", DIM, F_BIG);
-    }
-
-    const int16_t row = (int16_t)(y + 76);
-    if (!data) {
-        center(app, cx, row, "Veri yok", DIM, F_SMALL);
-        center(app, cx, (int16_t)(row + 13), "bekleniyor", DIM, F_SMALL);
-        return;
-    }
-    text(app, (int16_t)(x + 7), row, other.label, MUTED, F_SMALL);
-    if (other.available) (void)snprintf(b, sizeof(b), "%u%%", other.remaining);
-    else (void)snprintf(b, sizeof(b), "—");
-    right(app, (int16_t)(x + w - 7), row, b, other.available ? (live ? TEXT : MUTED) : DIM, F_SMALL);
-    bar(app, (int16_t)(x + 7), (int16_t)(row + 14), (uint16_t)(w - 14), 4,
-        other.available ? (uint16_t)(other.remaining * 10u) : 0u, live ? mix(accent, SURFACE, 200) : DIM);
-    if (!live) {
-        /* How old the numbers are; they update again over the USB cable. */
-        age_label(s->age_seconds, b, sizeof(b));
-        center(app, cx, (int16_t)(row + 21), b, WARN, F_SMALL);
-        return;
-    }
-    countdown(app, main.reset, b, sizeof(b), true);
-    icon(app, APP_ICON_RESET, (int16_t)(x + 7), (int16_t)(row + 22), 10, DIM);
-    text(app, (int16_t)(x + 19), (int16_t)(row + 21), b, MUTED, F_SMALL);
-}
-
-static void compact_row(app_menu_t *app, int16_t y, const app_usage_snapshot_t *s, const char *name, uint8_t symbol, uint16_t accent) {
-    char b[8];
-    const bool live = fresh(app, s);
-    window_t main, other;
-    windows(s, &main, &other);
-    rrect(app, 4, y, 120, 22, 8, SURFACE);
-    icon(app, symbol, 10, (int16_t)(y + 5), 12, accent);
-    text(app, 27, (int16_t)(y + 4), name, TEXT, F_SMALL);
-    if (!main.available) {
-        right(app, 117, (int16_t)(y + 4), "Veri yok", DIM, F_SMALL);
-        return;
-    }
-    (void)snprintf(b, sizeof(b), "%u%%", main.remaining);
-    const int16_t value_x = (int16_t)(117 - width(b, F_BODY));
-    text(app, value_x, (int16_t)(y + 3), b, live ? TEXT : MUTED, F_BODY);
-    right(app, (int16_t)(value_x - 4), (int16_t)(y + 4), main.label, DIM, F_SMALL);
-    bar(app, 27, (int16_t)(y + 17), 90, 2, (uint16_t)(main.remaining * 10u), live ? quota_color(main.remaining, accent) : DIM);
+/* Left-aligned pill with a 12 px icon; returns the x after it. */
+static int16_t pill(app_menu_t *app, int16_t x, int16_t y, uint8_t symbol, const char *s, uint16_t c) {
+    const int16_t w = (int16_t)(width(s, F_SMALL) + 24);
+    rrect(app, x, y, (uint16_t)w, 16, 8, mix(c, BG, 50));
+    icon(app, symbol, (int16_t)(x + 6), (int16_t)(y + 2), 12, c);
+    text(app, (int16_t)(x + 20), (int16_t)(y + 2), s, c, F_SMALL);
+    return (int16_t)(x + w + 4);
 }
 
 static void draw_toast(app_menu_t *app) {
@@ -747,7 +686,9 @@ static void draw_toast(app_menu_t *app) {
         case T_ZOOM_IN: symbol = APP_ICON_ZOOM; label = "Yakınlaştır"; break;
         case T_ZOOM_OUT: symbol = APP_ICON_ZOOM; label = "Uzaklaştır"; break;
         case T_ZOOM_RESET: symbol = APP_ICON_ZOOM; label = "Zoom sıfır"; break;
-        case T_FACE: symbol = APP_ICON_FACE; label = app->face == APP_FACE_CLOCK ? "Saat yüzü" : "Halka yüzü"; break;
+        case T_FACE: symbol = APP_ICON_FACE; label = app->face == APP_FACE_CLOCK ? "Saat yüzü" : "Durum yüzü"; break;
+        case T_GAME_ON: symbol = APP_ICON_SPEED; label = "Oyun: açık"; break;
+        case T_GAME_OFF: symbol = APP_ICON_SPEED; label = "Oyun: kapalı"; break;
         default: symbol = knobs[app->knob_mode].icon; label = knobs[app->knob_mode].name; break;
     }
     outline(app, 8, 99, 112, 24, 12, STROKE, SURFACE_HI);
@@ -770,30 +711,78 @@ static void page_boot(app_menu_t *app) {
     bar(app, 34, 114, 60, 4, (uint16_t)(app->boot_elapsed_ms * 1000u / APP_BOOT_DURATION_MS), LIME);
 }
 
-static void page_home(app_menu_t *app) {
-    if (app->face == APP_FACE_CLOCK) {
-        char b[32];
-        static const char *const days[] = {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"};
-        static const char *const months[] = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
-                                             "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
-        local_time_t t;
-        status_bar(app, false);
-        if (local_time(app, &t)) {
-            (void)snprintf(b, sizeof(b), "%02u:%02u", t.hour, t.minute);
-            center(app, 64, cap_y(40, F_CLOCK), b, TEXT, F_CLOCK);
-            (void)snprintf(b, sizeof(b), "%s, %u %s", days[t.weekday], t.day, months[t.month - 1u]);
-            center(app, 64, 59, b, MUTED, F_BODY);
-        } else {
-            center(app, 64, cap_y(40, F_CLOCK), "--:--", DIM, F_CLOCK);
-            center(app, 64, 59, "Saat Studio'dan gelir", DIM, F_SMALL);
-        }
-        compact_row(app, 78, &app->codex, "Codex", APP_ICON_CODEX, CYAN);
-        compact_row(app, 103, &app->claude, "Claude", APP_ICON_CLAUDE, CORAL);
+static void info_row(app_menu_t *app, int16_t y, uint8_t symbol, const char *label, const char *value, uint16_t value_color);
+
+/* Game mode: one static face, nothing on it ticks, so the LCD stays quiet
+ * while playing (no clock, no GIF frames from flash). */
+static void page_game_face(app_menu_t *app) {
+    const app_device_snapshot_t *d = &app->device;
+    char b[12];
+    int16_t x;
+    status_bar(app, false);
+    rrect(app, 14, 24, 100, 34, 17, mix(RED, BG, 60));
+    icon(app, APP_ICON_SPEED, 26, 33, 16, RED);
+    text(app, 48, 28, "OYUN", TEXT, F_TITLE);
+    text(app, 48, 45, "modu açık", MUTED, F_SMALL);
+    route_short(d, b, sizeof(b));
+    x = pill(app, 8, 68, route_icon(d), b, d->route == 2 ? OK : WARN);
+    (void)pill(app, x, 68, d->os == APP_OS_MAC ? APP_ICON_APPLE : APP_ICON_WINDOWS, os_name(d), SLATE);
+    center(app, 64, 92, (d->game_flags & APP_GAME_SOCD) ? "Snap Tap · Win kilidi" : "Win kilidi", MUTED, F_SMALL);
+    center(app, 64, 112, "Fn + G ile kapat", DIM, F_SMALL);
+}
+
+/* Battery, route, layout and the Studio link at a glance. */
+static void page_status_face(app_menu_t *app) {
+    const app_device_snapshot_t *d = &app->device;
+    char b[24];
+    status_bar(app, true);
+    rrect(app, 4, 20, 120, 40, 10, SURFACE);
+    battery(app, 12, 30, 34, 19, false);
+    if (d->battery <= 100) {
+        (void)snprintf(b, sizeof(b), "%u%%", d->battery);
+        text(app, 56, 20, b, TEXT, F_BIG);
     } else {
-        status_bar(app, true);
-        ring_tile(app, 2, &app->codex, "Codex", APP_ICON_CODEX, CYAN);
-        ring_tile(app, 66, &app->claude, "Claude", APP_ICON_CLAUDE, CORAL);
+        text(app, 56, 20, "—", DIM, F_BIG);
     }
+    if (d->charging) icon(app, APP_ICON_BOLT, 56, 43, 12, OK);
+    text(app, d->charging ? 69 : 56, 42, d->charging ? "Şarj oluyor" : d->usb_active ? "USB güçte" : "Pilde", MUTED, F_SMALL);
+    if (d->route == 1) (void)snprintf(b, sizeof(b), "BT %u", d->slot <= 3 ? d->slot : 0);
+    else (void)snprintf(b, sizeof(b), "%s", route_name(d));
+    info_row(app, 66, route_icon(d), "Bağlantı", b, TEXT);
+    info_row(app, 84, d->os == APP_OS_WINDOWS ? APP_ICON_WINDOWS : APP_ICON_APPLE, "Sistem", os_name(d), TEXT);
+    info_row(app, 102, app->host_link == APP_LINK_LIVE ? APP_ICON_LINK : APP_ICON_LINK_OFF, "Studio",
+             app->host_link == APP_LINK_LIVE ? "Canlı" : !d->usb_active ? "Kablo yok" :
+             app->host_link == APP_LINK_STALE ? "Gecikmeli" : "Bağlı değil",
+             app->host_link == APP_LINK_LIVE ? OK : app->host_link == APP_LINK_STALE || !d->usb_active ? WARN : DIM);
+}
+
+static void page_home(app_menu_t *app) {
+    const app_device_snapshot_t *d = &app->device;
+    char b[32], r[12];
+    static const char *const days[] = {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"};
+    static const char *const months[] = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
+                                         "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
+    local_time_t t;
+    if (d->game_mode) { page_game_face(app); return; }
+    if (app->face == APP_FACE_STATUS) { page_status_face(app); return; }
+    /* Clock face. The Codex/Claude quotas moved to their menu pages: they only
+     * arrive over USB, and this keyboard mostly runs on Bluetooth or the dongle. */
+    status_bar(app, false);
+    /* The 27 px digits start on an 8-row band boundary so a minute change
+     * re-sends four bands, not five (see test_idle). */
+    if (local_time(app, &t)) {
+        (void)snprintf(b, sizeof(b), "%02u:%02u", t.hour, t.minute);
+        center(app, 64, 32, b, TEXT, F_CLOCK);
+        (void)snprintf(b, sizeof(b), "%s, %u %s", days[t.weekday], t.day, months[t.month - 1u]);
+        center(app, 64, 66, b, MUTED, F_BODY);
+    } else {
+        center(app, 64, 32, "--:--", DIM, F_CLOCK);
+        center(app, 64, 66, "Saat Studio'dan gelir", DIM, F_SMALL);
+    }
+    route_short(d, r, sizeof(r));
+    (void)snprintf(b, sizeof(b), "%s · %s", r, os_name(d));
+    center(app, 64, 92, b, SLATE, F_BODY);
+    if (d->media_available) center(app, 64, 112, d->media_show ? "GIF açık" : "Fn + Del: GIF", DIM, F_SMALL);
 }
 
 static void page_menu(app_menu_t *app) {
@@ -809,7 +798,9 @@ static void page_menu(app_menu_t *app) {
         icon(app, n->icon, (int16_t)(cx - 8), 37, 16, mix(n->color, SURFACE_HI, 150));
     }
     rrect(app, 37, 18, 54, 54, 27, item->color);
-    icon(app, item->icon, 50, 31, 28, BG);
+    /* Not every icon was generated at 28 px; the 16 px one sits centred. */
+    if (app_icon_find(item->icon, 28)) icon(app, item->icon, 50, 31, 28, BG);
+    else icon(app, item->icon, 56, 37, 16, BG);
     center(app, 64, 78, item->name, TEXT, F_TITLE);
     center(app, 64, 96, item->hint, MUTED, F_SMALL);
     const int16_t total = (int16_t)((APP_MENU_ITEM_COUNT - 1) * 9 + 14), start = (int16_t)(64 - total / 2);
@@ -956,7 +947,7 @@ static void page_display(app_menu_t *app) {
     else (void)snprintf(b, sizeof(b), "Kapalı");
     right(app, x, (int16_t)(y + 1), b, app->focus == 1 && app->editing ? SKY : MUTED, F_BODY);
     row_frame(app, 2, APP_ICON_FACE, "Ana yüz", SKY, &y);
-    right(app, x, (int16_t)(y + 1), app->face == APP_FACE_CLOCK ? "Saat" : "Halkalar", app->focus == 2 && app->editing ? SKY : MUTED, F_BODY);
+    right(app, x, (int16_t)(y + 1), app->face == APP_FACE_CLOCK ? "Saat" : "Durum", app->focus == 2 && app->editing ? SKY : MUTED, F_BODY);
     row_frame(app, 3, APP_ICON_IMAGE, "Görsel", SKY, &y);
     if (app->device.media_available) toggle(app, 98, (int16_t)(y + 2), app->device.media_show, SKY);
     else right(app, x, (int16_t)(y + 1), "Yüklü değil", DIM, F_SMALL);
@@ -997,6 +988,27 @@ static void info_row(app_menu_t *app, int16_t y, uint8_t symbol, const char *lab
     icon(app, symbol, 8, y, 16, MUTED);
     text(app, 29, (int16_t)(y + 1), label, SLATE, F_BODY);
     right(app, 121, (int16_t)(y + 1), value, value_color, F_BODY);
+}
+
+static void page_game(app_menu_t *app) {
+    static const char *const hints[] = {"Düşük gecikme ayarları", "Fn + G ile de açılır", "Slider 2.4G'ye alınca",
+                                        "CS2'de yasak, dikkat", "Mac'te Win katmanı", "Efekt yerine tek renk"};
+    const item_t *item = item_for(APP_PAGE_GAME);
+    const app_device_snapshot_t *d = &app->device;
+    int16_t y;
+    header(app, item, true);
+    chip(app, 124, 4, d->game_mode ? "Açık" : "Kapalı", d->game_mode ? RED : DIM);
+    row_frame(app, 1, APP_ICON_POWER, "Oyun modu", RED, &y);
+    toggle(app, 98, (int16_t)(y + 2), d->game_mode, RED);
+    row_frame(app, 2, APP_ICON_RF, "Oto 2.4G", RED, &y);
+    toggle(app, 98, (int16_t)(y + 2), (d->game_flags & APP_GAME_AUTO_24G) != 0u, RED);
+    row_frame(app, 3, APP_ICON_SYNC, "Snap Tap", RED, &y);
+    toggle(app, 98, (int16_t)(y + 2), (d->game_flags & APP_GAME_SOCD) != 0u, RED);
+    row_frame(app, 4, APP_ICON_WINDOWS, "Win düzeni", RED, &y);
+    toggle(app, 98, (int16_t)(y + 2), (d->game_flags & APP_GAME_WIN_LAYOUT) != 0u, RED);
+    row_frame(app, 5, APP_ICON_LIGHT, "Sabit ışık", RED, &y);
+    toggle(app, 98, (int16_t)(y + 2), (d->game_flags & APP_GAME_RGB_STATIC) != 0u, RED);
+    center(app, 64, 113, hints[app->focus < 6u ? app->focus : 0u], app->focus == 3u ? WARN : DIM, F_SMALL);
 }
 
 static void page_device(app_menu_t *app) {
@@ -1051,12 +1063,13 @@ static void shortcut(app_menu_t *app, int16_t y, const char *a, const char *b, u
 
 static void page_shortcuts(app_menu_t *app) {
     header(app, item_for(APP_PAGE_SHORTCUTS), false);
-    shortcut(app, 25, "Fn", NULL, APP_ICON_KNOB, "Menü");
-    shortcut(app, 42, NULL, NULL, APP_ICON_KNOB, "Düğme modu");
-    shortcut(app, 59, "Fn", "çevir", 0, "Ana yüz");
-    shortcut(app, 76, "Fn", "Home", 0, "Ekran");
-    shortcut(app, 93, "Fn", "Del", 0, "Görsel");
-    shortcut(app, 110, "Fn", "Q W E", 0, "Bluetooth");
+    shortcut(app, 24, "Fn", NULL, APP_ICON_KNOB, "Menü");
+    shortcut(app, 38, NULL, NULL, APP_ICON_KNOB, "Düğme modu");
+    shortcut(app, 52, "Fn", "çevir", 0, "Ana yüz");
+    shortcut(app, 66, "Fn", "G", 0, "Oyun modu");
+    shortcut(app, 80, "Fn", "Home", 0, "Ekran");
+    shortcut(app, 94, "Fn", "Del", 0, "Görsel");
+    shortcut(app, 108, "Fn", "Q W E", 0, "Bluetooth");
 }
 
 void app_menu_render(app_menu_t *app) {
@@ -1074,6 +1087,7 @@ void app_menu_render(app_menu_t *app) {
         case APP_PAGE_DEVICE: page_device(app); break;
         case APP_PAGE_SHORTCUTS: page_shortcuts(app); break;
         case APP_PAGE_LINK: page_link(app); break;
+        case APP_PAGE_GAME: page_game(app); break;
         default: break;
     }
     if (app->toast && !app->menu_active && app->page == APP_PAGE_HOME) draw_toast(app);

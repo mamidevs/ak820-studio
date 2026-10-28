@@ -23,7 +23,8 @@ SOURCES = ['app_menu.c', 'app_raster.c', 'app_font.c', 'app_icons.c']
 
 TICK, FN, PRESS, ROTATE, BACK = range(5)
 PAGES = {'boot': 0, 'home': 1, 'menu': 2, 'codex': 3, 'claude': 4, 'light': 5,
-         'knob': 6, 'display': 7, 'device': 8, 'shortcuts': 9, 'link': 10}
+         'knob': 6, 'display': 7, 'device': 8, 'shortcuts': 9, 'link': 10, 'game': 11}
+GAME_DEFAULTS = 0x02 | 0x08 | 0x10  # APP_GAME_AUTO_24G | WIN_LAYOUT | RGB_STATIC
 
 
 def build():
@@ -53,15 +54,20 @@ def frame(sim):
 # name, preset, pokes (key, value) applied after boot
 SCENES = [
     ('home', 1, []),
-    ('home-single-window', 4, []),
     ('home-bt-unplugged', 5, []),
-    ('home-clock', 1, [('face', 1)]),
-    ('home-clock-single-window', 4, [('face', 1)]),
+    ('home-status', 1, [('face', 1)]),
+    ('home-status-bt', 5, [('face', 1)]),
+    ('home-gif-ready', 1, [('media', 1)]),
     ('home-toast', 3, [('toast', 9)]),
+    ('home-game-toast', 1, [('game', 1), ('gameflags', GAME_DEFAULTS), ('route', 2), ('os', 2), ('toast', 16)]),
+    ('home-game', 1, [('game', 1), ('gameflags', GAME_DEFAULTS | 0x04), ('route', 2), ('os', 2)]),
     ('home-stale', 2, []),
     ('home-empty', 0, []),
-    ('menu', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 3)]),
-    ('menu-codex', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 1)]),
+    ('menu', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 4)]),
+    ('menu-game', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 1)]),
+    ('game', 1, [('menu', 1), ('page', PAGES['game']), ('focus', 1), ('gameflags', GAME_DEFAULTS)]),
+    ('game-on', 1, [('menu', 1), ('page', PAGES['game']), ('focus', 3), ('game', 1), ('gameflags', GAME_DEFAULTS | 0x04), ('route', 2), ('os', 2)]),
+    ('menu-codex', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 2)]),
     ('codex', 1, [('menu', 1), ('page', PAGES['codex'])]),
     ('claude-stale', 2, [('menu', 1), ('page', PAGES['claude'])]),
     ('light', 1, [('menu', 1), ('page', PAGES['light']), ('focus', 4)]),

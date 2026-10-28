@@ -86,5 +86,30 @@
   "tested_toolchain": "Arm GNU Toolchain 13.2.Rel1 / GCC 13.2.1",
   "target": "a_jazz/ak820pro:studio",
   "dashboard_backend": "qp",
-  "lcd_panel": "v1"
+  "lcd_panel": "v1",
+  "qmk_patch_order": [
+    {
+      "patch": "studio-v3.3.patch",
+      "target": "qmk root (keyboards/a_jazz/ak820pro)",
+      "sha256": "c5df3a677ba6d7633f66f771ef3164c2dbd314051c14feaf6f91af5ec72e0ab7",
+      "result": "applies cleanly to the pinned commit"
+    },
+    {
+      "patch": "matrix_fast_scan.diff",
+      "target": "qmk root (drivers/led/sn32f2xx.c, sn32f2xx.h)",
+      "sha256": "b8afb977d20c70d1f196d1f6bf156e53414ffebdd4043d95d8e2be09b4e2cd41",
+      "result": "applies cleanly to the pinned commit",
+      "optional": true
+    }
+  ],
+  "previous_tested_patch": {
+    "patch": "studio-v3.2.patch",
+    "sha256": "13d86be7bb6e984842dd6b779053b5dfaa0e915f8d11fa857fcba9287df68a8e",
+    "note": "last image flashed on hardware (11 October 2026)"
+  },
+  "keymap_build_settings": {
+    "DEBOUNCE_TYPE": "asym_eager_defer_pk",
+    "SN32F2XX_MATRIX_FAST_SCAN": true,
+    "GAME_MODE_SCAN_ROWS": 2
+  }
 }

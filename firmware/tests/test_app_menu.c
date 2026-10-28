@@ -231,10 +231,10 @@ static void test_knob_modes(void) {
     }
 
     /* Fn + rotate flips the home face and never emits a key. */
-    app.face = APP_FACE_RINGS;
+    app.face = APP_FACE_STATUS;
     CHECK(send(&app, APP_EVENT_FN_CHANGED, 1).action == APP_ACTION_NONE);
     CHECK(rotate(&app, 1).action == APP_ACTION_NONE && app.face == APP_FACE_CLOCK);
-    CHECK(rotate(&app, 1).action == APP_ACTION_NONE && app.face == APP_FACE_RINGS);
+    CHECK(rotate(&app, 1).action == APP_ACTION_NONE && app.face == APP_FACE_STATUS);
     CHECK(rotate(&app, -1).action == APP_ACTION_NONE && app.face == APP_FACE_CLOCK);
     (void)send(&app, APP_EVENT_FN_CHANGED, 0);
 }
@@ -287,11 +287,12 @@ static void test_menu_navigation(void) {
     CHECK(app.selected == 0u);
 
     /* The two quota pages flip with the knob and keep the menu in sync. */
-    (void)rotate(&app, 1);
+    while (app_menu_item_page(app.selected) != APP_PAGE_CODEX) (void)rotate(&app, 1);
+    const uint8_t codex_item = app.selected;
     (void)press(&app);
     CHECK(app.page == APP_PAGE_CODEX);
     CHECK(rotate(&app, 1).action == APP_ACTION_NONE && app.page == APP_PAGE_CLAUDE);
-    CHECK(rotate(&app, -1).action == APP_ACTION_NONE && app.page == APP_PAGE_CODEX && app.selected == 1u);
+    CHECK(rotate(&app, -1).action == APP_ACTION_NONE && app.page == APP_PAGE_CODEX && app.selected == codex_item);
 
     fn_press(&app);
     CHECK(!app.menu_active && app.page == APP_PAGE_HOME);
@@ -302,7 +303,7 @@ static void test_menu_navigation(void) {
 
     /* An idle menu hands the knob back to volume. */
     fn_press(&app);
-    (void)rotate(&app, 3);
+    while (app_menu_item_page(app.selected) != APP_PAGE_LIGHT) (void)rotate(&app, 1);
     (void)press(&app);
     CHECK(app.page == APP_PAGE_LIGHT);
     (void)tick(&app, APP_MENU_TIMEOUT_MS - 1u);
@@ -386,7 +387,9 @@ static void test_display_settings(void) {
     (void)press(&app);
     CHECK(app.editing && app.focus == 2u);
     (void)rotate(&app, 1);
-    CHECK(app.face == APP_FACE_CLOCK);
+    CHECK(app.face == APP_FACE_STATUS);
+    render(&app, &r);
+    CHECK(seen(&r, "Durum"));
     (void)press(&app);
     (void)rotate(&app, 1);
     render(&app, &r);
@@ -447,7 +450,12 @@ static void test_link_controls(void) {
     fn_press(&app); /* back home */
     CHECK(app.page == APP_PAGE_HOME);
     render(&app, &r);
-    CHECK(seen(&r, "12 dk önce") && seen(&r, "95") && seen(&r, "19:42"));
+    /* Home keeps the clock and the link; the quota lives on its own page now. */
+    CHECK(seen(&r, "19:42") && seen(&r, "BT 1 · Windows") && !seen(&r, "95%"));
+    open_page(&app, APP_PAGE_CLAUDE);
+    render(&app, &r);
+    CHECK(seen(&r, "95%") && seen(&r, "Bağsız"));
+    fn_press(&app); /* back home */
     open_page(&app, APP_PAGE_DEVICE);
     render(&app, &r);
     CHECK(seen(&r, "Kablo yok"));
@@ -461,8 +469,9 @@ static void test_usage_honesty(void) {
     recorder_t r;
     app_usage_snapshot_t s = {0};
     init_home(&app, &r);
-    CHECK(seen(&r, "Veri yok") && seen(&r, "Studio yok"));
-    CHECK(!seen(&r, "0%") && !seen(&r, "100%"));
+    /* The home faces never show quota numbers; nothing is invented there. */
+    CHECK(seen(&r, "--:--") && seen(&r, "Studio yok"));
+    CHECK(!seen(&r, "0%") && !seen(&r, "100%") && !seen(&r, "Veri yok"));
     s.weekly_available = true;
     s.weekly_used_percent = 94u;
     s.weekly_resets_at = NOW + 3600u;
@@ -474,16 +483,16 @@ static void test_usage_honesty(void) {
     s.age_seconds = 2;
     CHECK(app_menu_set_codex_snapshot(&app, &s));
     render(&app, &r);
-    /* Only the weekly window exists: the ring takes it (labelled), the
-     * missing 5-hour window is a dash, never "100%". */
-    CHECK(seen(&r, "6") && seen(&r, "7 gün") && seen(&r, "5 sa") && seen(&r, "—") && !seen(&r, "100%"));
-    app.face = APP_FACE_CLOCK;
+    CHECK(!seen(&r, "6%") && !seen(&r, "7 gün"));
+    app.face = APP_FACE_STATUS;
     render(&app, &r);
-    CHECK(seen(&r, "6%") && seen(&r, "7 gün"));
-    app.face = APP_FACE_RINGS;
+    CHECK(!seen(&r, "6%") && seen(&r, "Bağlantı"));
+    app.face = APP_FACE_CLOCK;
     open_page(&app, APP_PAGE_CODEX);
     render(&app, &r);
-    CHECK(seen(&r, "6%") && seen(&r, "Canlı") && seen(&r, "—"));
+    /* Only the weekly window exists: the missing 5-hour window is a dash,
+     * never "100%". */
+    CHECK(seen(&r, "6%") && seen(&r, "Canlı") && seen(&r, "—") && !seen(&r, "100%"));
     app.host_link = APP_LINK_STALE;
     render(&app, &r);
     CHECK(seen(&r, "Bağsız") && !seen(&r, "Canlı"));
@@ -557,6 +566,9 @@ static void test_all_visual_states(void) {
             app.device.caps_lock = b % 2u == 0u;
             app.device.os = (uint8_t)(b % 3u);
             app.device.media_available = b % 2u;
+            app.device.media_show = b % 4u == 1u;
+            app.device.game_mode = b % 3u == 1u;
+            app.device.game_flags = (uint8_t)(b * 5u);
             app.device.sleep_minutes = b % 2u ? 30u : 0u;
             app.host_link = (app_link_t)(b % 4u);
             app.knob_mode = (uint8_t)(b % APP_KNOB_COUNT);
@@ -574,7 +586,7 @@ static void test_all_visual_states(void) {
                     app.selected = (uint8_t)((page + b) % APP_MENU_ITEM_COUNT);
                     app.focus = (uint8_t)((b + face) % app_menu_row_count(app.page));
                     app.editing = app.focus && face;
-                    app.toast = app.menu_active ? 0u : (uint8_t)(1u + (b + u + face) % 15u);
+                    app.toast = app.menu_active ? 0u : (uint8_t)(1u + (b + u + face) % 17u);
                     app.boot_elapsed_ms = b * 120u;
                     render(&app, &r);
                     CHECK(r.strings > 0 && r.shapes > 0);
@@ -582,6 +594,71 @@ static void test_all_visual_states(void) {
             }
         }
     }
+}
+
+static void test_game_controls(void) {
+    app_menu_t app;
+    recorder_t r;
+    app_event_result_t result;
+    init_home(&app, &r);
+    app.device.route = 1; app.device.slot = 2; app.device.os = APP_OS_MAC;
+    app.device.game_flags = APP_GAME_AUTO_24G | APP_GAME_WIN_LAYOUT | APP_GAME_RGB_STATIC;
+    open_page(&app, APP_PAGE_GAME);
+    CHECK(app.focus == 1u);
+    render(&app, &r);
+    CHECK(seen(&r, "Oyun modu") && seen(&r, "Kapalı") && seen(&r, "Snap Tap") && seen(&r, "Fn + G ile de açılır"));
+    result = press(&app);
+    CHECK(result.action == APP_ACTION_GAME_TOGGLE && app.device.game_mode && !app.editing);
+    render(&app, &r);
+    CHECK(seen(&r, "Açık"));
+    (void)rotate(&app, 1); /* auto 2.4G */
+    result = press(&app);
+    CHECK(result.action == APP_ACTION_GAME_FLAGS && !(result.amount & APP_GAME_AUTO_24G));
+    CHECK(!(app.device.game_flags & APP_GAME_AUTO_24G) && (app.device.game_flags & APP_GAME_WIN_LAYOUT));
+    (void)rotate(&app, 1); /* Snap Tap: off by default, with its warning */
+    render(&app, &r);
+    CHECK(seen(&r, "CS2'de yasak, dikkat"));
+    result = press(&app);
+    CHECK(result.action == APP_ACTION_GAME_FLAGS && (result.amount & APP_GAME_SOCD) && (app.device.game_flags & APP_GAME_SOCD));
+    (void)rotate(&app, 1);
+    result = press(&app);
+    CHECK(result.action == APP_ACTION_GAME_FLAGS && !(result.amount & APP_GAME_WIN_LAYOUT));
+    (void)rotate(&app, 1);
+    result = press(&app);
+    CHECK(result.action == APP_ACTION_GAME_FLAGS && !(result.amount & APP_GAME_RGB_STATIC));
+    (void)rotate(&app, 3);
+    CHECK(app.focus == 5u); /* clamped */
+    /* A toggle from outside the menu does not toast over a list page. */
+    app_menu_toast_game(&app, false);
+    CHECK(!app.device.game_mode && app.toast == 0u);
+    app_menu_toast_game(&app, true);
+    for (int k = 0; k < 10; k++) (void)rotate(&app, -1);
+    CHECK(app.focus == 0u && press(&app).action == APP_ACTION_NONE && app.page == APP_PAGE_MENU);
+    fn_press(&app);
+    CHECK(app.page == APP_PAGE_HOME && !app.menu_active);
+
+    /* Home while on: the static game face, whatever face was chosen. */
+    app.face = APP_FACE_STATUS;
+    render(&app, &r);
+    CHECK(seen(&r, "OYUN") && seen(&r, "Snap Tap · Win kilidi") && seen(&r, "BT 2") && seen(&r, "macOS") && !seen(&r, "Bağlantı"));
+    app.device.game_flags = APP_GAME_WIN_LAYOUT;
+    app.device.route = 2; app.device.os = APP_OS_WINDOWS;
+    render(&app, &r);
+    CHECK(seen(&r, "Win kilidi") && !seen(&r, "Snap Tap · Win kilidi") && seen(&r, "2.4G") && seen(&r, "Windows"));
+    app_menu_toast_game(&app, false);
+    CHECK(!app.device.game_mode && app.toast != 0u);
+    render(&app, &r);
+    CHECK(seen(&r, "Oyun: kapalı") && !seen(&r, "OYUN") && seen(&r, "Bağlantı"));
+    app_menu_toast_game(&app, true);
+    render(&app, &r);
+    CHECK(seen(&r, "Oyun: açık") && seen(&r, "OYUN"));
+    (void)tick(&app, APP_TOAST_MS);
+    app.device.game_mode = false;
+    app.face = APP_FACE_CLOCK;
+    app.device.media_available = true;
+    render(&app, &r);
+    CHECK(seen(&r, "2.4G · Windows") && seen(&r, "Fn + Del: GIF") && !seen(&r, "OYUN"));
+    app_menu_toast_game(NULL, true);
 }
 
 int main(void) {
@@ -593,8 +670,9 @@ int main(void) {
     test_link_controls();
     test_usage_honesty();
     test_no_driver_required();
+    test_game_controls();
     test_all_visual_states();
-    printf("PASS: 9 suites, %u assertions. Menu routing, controls, honesty and layout bounds verified.\n", assertions);
+    printf("PASS: 10 suites, %u assertions. Menu routing, controls, honesty and layout bounds verified.\n", assertions);
     puts("No firmware, USB device, media keys or external integration was accessed.");
     return EXIT_SUCCESS;
 }

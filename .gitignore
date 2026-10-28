@@ -29,3 +29,4 @@ firmware/tests/test_bridge
 firmware/tests/test_raster
 firmware/tests/test_idle
 !studio/tests/fixtures/verified-payload.bin
+firmware/tests/test_socd

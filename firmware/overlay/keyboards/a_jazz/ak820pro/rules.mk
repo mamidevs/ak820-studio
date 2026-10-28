@@ -28,6 +28,8 @@ ifeq ($(strip $(DASHBOARD_BACKEND)),qp)
         SRC += app_menu/app_bridge.c
         SRC += app_menu/app_media.c
         SRC += app_menu/menu_input_adapter.c
+        SRC += app_menu/app_socd.c
+        SRC += app_menu/game_mode.c
         OPT_DEFS += -DAPP_MENU_STUDIO
     else
         SRC += graphics/display_qp.c

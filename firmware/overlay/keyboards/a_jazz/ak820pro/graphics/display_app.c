@@ -13,6 +13,7 @@
 #include "app_menu/app_raster.h"
 #include "app_menu/menu_input_adapter.h"
 #include "app_menu/display_app.h"
+#include "app_menu/game_mode.h"
 #include "bluetooth/ch582f_ajazz.h"
 #include "usb_main.h"
 
@@ -109,6 +110,8 @@ void display_housekeeping_task(void) {
     snapshot.os=get_highest_layer(default_layer_state)>=2?APP_OS_MAC:APP_OS_WINDOWS;
     snapshot.media_available=media.available&&!media.uploading;
     snapshot.media_show=media.show;
+    snapshot.game_mode=game_mode_active();
+    snapshot.game_flags=game_mode_flags();
     app_menu_set_device_snapshot(&menu,&snapshot);
     app_qmk_sync_rgb();
 }
@@ -131,6 +134,14 @@ void app_display_media_toggle(void) {
     media.show=!media.show;media.frame_started=0;invalidate();
 }
 
+void app_display_game_changed(bool on) {
+    if(!ready)return;
+    menu.device.game_mode=on;
+    menu.device.game_flags=game_mode_flags();
+    app_menu_toast_game(&menu,on);
+    invalidate();
+}
+
 void app_display_task(void) {
     // Check before every tile. Never share SPI0 with animation DMA or sleep.
     if(!ready||slept||!powered||paused||anim_active()||lcd_blit_busy())return;
@@ -139,7 +150,8 @@ void app_display_task(void) {
      * inside a burst of key presses; the gaps between keystrokes are enough. */
     if(last_matrix_activity_elapsed()<50)return;
     last_tile=timer_read32();
-    const bool want_media=media.available&&media.show&&!media.uploading&&menu.page==APP_PAGE_HOME&&!menu.menu_active;
+    /* Game mode never streams GIF frames from flash: the home face is static. */
+    const bool want_media=media.available&&media.show&&!media.uploading&&menu.page==APP_PAGE_HOME&&!menu.menu_active&&!game_mode_active();
     if(want_media!=media_mode){media_mode=want_media;media_frame=UINT16_MAX;invalidate();}
     if(!painting) {
         if(want_media){

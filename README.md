@@ -14,18 +14,19 @@ The preview uses illustrative data rendered by the actual C screen code; it is n
 
 | Component | Current scope |
 | --- | --- |
-| LCD firmware | Color dashboard, quota rings/bars, clock, icon menu, device and screen settings, knob modes and local lighting controls. |
+| LCD firmware | Color dashboard with clock and status faces (or an uploaded GIF), icon menu, device and screen settings, knob modes and local lighting controls. Codex/Claude quota pages stay in the menu. |
+| Game mode | Fn + G or the Oyun menu page: routes to the 2.4 GHz dongle, forces the Windows layer with Win lock, static lighting, a quiet LCD, denser key scanning and optional Snap Tap (SOCD). Eager per-key debounce applies to every mode. See [the latency notes](docs/GAME-MODE-ARASTIRMA.md). |
 | Local Studio | Loopback web interface, battery/charging/connection telemetry, screen power and sleep controls. |
 | Codex | Finite reads from the locally installed Codex app-server using the existing signed-in account. |
 | Claude Code | A quota-only status-line receiver that preserves the previous status-line command. Availability depends on the data supplied by the user's Claude Code setup. |
 | Connection management | Connect, disconnect and refresh controls, plus a local CLI. Disconnect stops forwarding; it does not sign out of an account. |
 | Image tools | Local PNG/JPEG/WebP/GIF import, crop, adjustments and previews. Stock-firmware transport is retained separately. |
 
-The source snapshot is based on **studio-v3.2**, built and flashed on one AK820 Pro on **11 October 2026**. The recorded flash checksum and live USB bridge were verified then. This public source preparation does not constitute a new hardware test or a claim that every AK820 Pro revision is compatible.
+The last hardware-tested snapshot is **studio-v3.2**, built and flashed on one AK820 Pro on **11 October 2026**. The recorded flash checksum and live USB bridge were verified then. The current source (**studio-v3.3**, game mode and the new home faces) passes the CPU tests but **has not been flashed yet**; its on-device behaviour, in particular the software switch to the 2.4 GHz dongle and the faster matrix scan, still needs a hardware check. Nothing here is a claim that every AK820 Pro revision is compatible.
 
 ## Current limits
 
-- **QMK image/GIF upload is disabled** in Studio. An experimental implementation is included, but its external-flash write path was not validated on hardware. Local image previews remain available.
+- **QMK image/GIF upload is enabled but unverified on hardware.** The transfer writes only the firmware's dedicated media region of the external flash and commits the header after a checksum match; still, no keyboard has run it yet. Watch the first upload, and set `AK820_QMK_MEDIA=0` to disable it again. Once stored, the GIF also plays on Bluetooth and the dongle.
 - **QMK lighting is controlled from the keyboard's LCD menu.** The desktop QMK RGB adapter deliberately reports unavailable. The stock-firmware RGB path is a separate implementation.
 - Live AI data travels over **USB Raw HID**. Bluetooth and the 2.4 GHz receiver do not carry this Studio data channel. Missing or old data is shown explicitly.
 - Quota windows depend on the provider/account. A missing window is not zero usage. Claude Code may provide no quota fields; this repository does not fabricate them or start model turns to obtain them.
@@ -72,7 +73,7 @@ On the tested custom firmware, **Fn + Esc** enters the bootloader. Normal QMK US
 
 ```text
 studio/       Python server, web UI, host transports, adapters and tests
-firmware/     studio-v3.2 source overlay, patch, build metadata and tests
+firmware/     studio-v3.3 source overlay, patches, build metadata and tests
 docs/         Usage, publication scope and verification notes
 ```
 

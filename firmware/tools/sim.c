@@ -17,6 +17,7 @@ static void fixture_live(void) {
     app_device_snapshot_t d = app.device;
     d.battery = 76; d.charging = true; d.usb_active = true; d.route = 0; d.slot = 1;
     d.screen_on = true; d.sleep_minutes = 5; d.os = APP_OS_MAC; d.caps_lock = false;
+    d.game_flags = APP_GAME_AUTO_24G | APP_GAME_WIN_LAYOUT | APP_GAME_RGB_STATIC; /* firmware defaults */
     app_menu_set_device_snapshot(&app, &d);
     app.host_link = APP_LINK_LIVE;
     app_menu_set_clock(&app, NOW, 180);
@@ -101,6 +102,12 @@ void sim_event(int type, int value) {
         case APP_ACTION_PAIR: d.radio_state = 2; break;
         case APP_ACTION_OS_MAC: d.os = APP_OS_MAC; break;
         case APP_ACTION_OS_WINDOWS: d.os = APP_OS_WINDOWS; break;
+        /* Game mode: the firmware routes to the dongle and forces the Windows
+         * layer; the menu already flipped the snapshot bits optimistically. */
+        case APP_ACTION_GAME_TOGGLE:
+            if (d.game_mode) { d.route = 2; d.slot = 1; d.radio_state = 3; if (d.game_flags & APP_GAME_WIN_LAYOUT) d.os = APP_OS_WINDOWS; }
+            break;
+        case APP_ACTION_GAME_FLAGS: d.game_flags = (uint8_t)r.amount; break;
         default: break;
     }
     app_menu_set_device_snapshot(&app, &d);
@@ -121,6 +128,10 @@ void sim_set(const char *key, int value) {
     else if (!strcmp(key, "caps")) app.device.caps_lock = value != 0;
     else if (!strcmp(key, "media")) app.device.media_available = value != 0;
     else if (!strcmp(key, "uptime")) app.uptime_ms = app.clock_uptime_ms = (uint32_t)value;
+    else if (!strcmp(key, "game")) app.device.game_mode = value != 0;
+    else if (!strcmp(key, "gameflags")) app.device.game_flags = (uint8_t)value;
+    else if (!strcmp(key, "route")) app.device.route = (uint8_t)value;
+    else if (!strcmp(key, "os")) app.device.os = (uint8_t)value;
     app.dirty = true;
 }
 

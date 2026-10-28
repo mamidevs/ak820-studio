@@ -17,6 +17,7 @@
 #include "usb_main.h"     // USB_DRIVER (USBD1), USB_SUSPENDED
 #ifdef APP_MENU_STUDIO
 #    include "app_menu/display_app.h"
+#    include "app_menu/game_mode.h"
 #endif
 
 // Current wireless mode, derived from the tri-state slider. The Fn BT controls
@@ -30,11 +31,18 @@ enum wireless_mode {
 static uint8_t wireless_mode = WL_MODE_USB;
 
 // Persisted keyboard config (EEPROM kb datablock; 4 bytes reserved, room to grow).
+// The layout only ever grows into the former padding, so a block written by an
+// older build still reads correctly (zeros = "not written" for the new fields).
 typedef struct __attribute__((packed)) {
     uint8_t bt_profile;   // last BT slot selected (CH582_PROFILE_BT_1..3)
-    uint8_t _pad[3];
+    uint8_t game_flags;   // game mode option bits (GAME_FLAG_*), valid with game_magic
+    uint8_t game_magic;   // GAME_FLAG_MAGIC once game_flags has been written
+    uint8_t _pad[1];
 } kb_config_t;
 static kb_config_t kb_config;
+#ifdef APP_MENU_STUDIO
+static bool kb_config_dirty = false;
+#endif
 
 // Last BT slot the user selected. Entering BT mode used to hardcode slot 1, so
 // leaving BT for USB/2.4G and coming back silently dropped you onto slot 1
@@ -123,6 +131,13 @@ void early_hardware_init_post(void) {
     // Initialize the display subsystem (painter, fonts, images, etc.) and draw the splash screen.
     display_init_kb();
 
+#ifdef APP_MENU_STUDIO
+    // Game mode: restore its options and, if it was on (or the slider already
+    // sits on 2.4 GHz with auto enabled), enter it now that the display and the
+    // wireless module are up.
+    game_mode_init(kb_config.game_flags, kb_config.game_magic == GAME_FLAG_MAGIC);
+#endif
+
     // Chain the user hook: overriding keyboard_post_init_kb() replaces QMK's
     // default, which is what normally calls keyboard_post_init_user().
     keyboard_post_init_user();
@@ -141,6 +156,9 @@ void early_hardware_init_post(void) {
     if (index == 0) {  // Mac/Windows switch -- icon only (layer set by keymap)
         if (active) display_draw_windows_logo();
         else        display_draw_mac_logo();
+#ifdef APP_MENU_STUDIO
+        game_mode_on_layout_switch();  // keeps the Windows layer while game mode is on
+#endif
     } else if (index == 1 || index == 2) {
         // The mode slider is a tri-state encoded by two dip pins: index 1 = BT,
         // index 2 = 2.4G, both inactive = USB. We must look at BOTH pins together
@@ -177,6 +195,9 @@ void early_hardware_init_post(void) {
             connection_set_host_noeeprom(CONNECTION_HOST_USB);
             display_draw_usb_logo();
         }
+#ifdef APP_MENU_STUDIO
+        game_mode_on_route(wireless_mode == WL_MODE_24G ? 2 : wireless_mode == WL_MODE_BT ? 1 : 0);
+#endif
     }
     return true;
  }
@@ -200,6 +221,7 @@ void ak820_select_route(uint8_t route, uint8_t bt_slot) {
         ch582_cancel_connect();
         connection_set_host_noeeprom(CONNECTION_HOST_USB);
     }
+    game_mode_on_route(route > 2 ? 0 : route);
 }
 
 // Pair the active Bluetooth slot, like holding Fn+P. Ignored outside BT.
@@ -213,6 +235,11 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (!process_record_user(keycode, record)) {
         return false;
     }
+
+#ifdef APP_MENU_STUDIO
+    // Game mode toggle (Fn+G) and, while on, the SOCD resolver for A/D, W/S.
+    if (!game_mode_process(keycode, record)) return false;
+#endif
 
     switch (keycode) {
         case SCR_TOG:
@@ -572,6 +599,21 @@ void housekeeping_task_kb(void) {
         if (!anim_active()) rtc_task();   // RTC I2C (port A) glitches the flash SPI1 pins (A12/A13) mid-DMA
         anim_task();                      // one animation frame per 100 ms
         display_housekeeping_task();
+
+#ifdef APP_MENU_STUDIO
+        // Game mode options changed: one EEPROM write per change, deferred
+        // past any LCD DMA like the RGB flush below (same flash-stall reason).
+        uint8_t game_flags;
+        if (game_mode_take_dirty(&game_flags)) {
+            kb_config.game_flags = game_flags;
+            kb_config.game_magic = GAME_FLAG_MAGIC;
+            kb_config_dirty      = true;
+        }
+        if (kb_config_dirty && !lcd_blit_busy()) {
+            kb_config_dirty = false;
+            eeconfig_update_kb_datablock(&kb_config, 0, sizeof(kb_config));
+        }
+#endif
 
 #ifdef RGB_MATRIX_ENABLE
         // Persist RGB config once, RGB_SETTLE_MS after the last RGBM_* change (the

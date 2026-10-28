@@ -24,7 +24,7 @@ ACTIONS = ['', 'Ses +', 'Ses −', 'Sessiz', 'Sonraki parça', 'Önceki parça',
            'Sonraki efekt', 'Önceki efekt', 'Işık +', 'Işık −', 'Renk +', 'Renk −', 'Doygunluk +',
            'Doygunluk −', 'Hız +', 'Hız −', 'Görsel aç/kapat', 'Ekranı kapat', 'USB kabloya geç',
            'Bluetooth yuvasına geç', '2.4 GHz alıcıya geç', 'Bluetooth eşleştirme başlat',
-           'macOS düzenine geç', 'Windows düzenine geç']
+           'macOS düzenine geç', 'Windows düzenine geç', 'Oyun modu aç/kapat', 'Oyun modu seçenekleri']
 
 
 def build():

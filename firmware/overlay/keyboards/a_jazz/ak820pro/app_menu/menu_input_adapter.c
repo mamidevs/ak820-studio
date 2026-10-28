@@ -1,5 +1,6 @@
 #include "menu_input_adapter.h"
 #include "display_app.h"
+#include "game_mode.h"
 #include "graphics/display.h"
 
 static app_menu_t *menu;
@@ -113,6 +114,8 @@ static void deliver(app_event_t event) {
          * switch re-applies its position when moved and at every boot. */
         case APP_ACTION_OS_MAC: default_layer_set((layer_state_t)1 << 2); keymap_config.no_gui = false; break;
         case APP_ACTION_OS_WINDOWS: default_layer_set((layer_state_t)1 << 0); break;
+        case APP_ACTION_GAME_TOGGLE: game_mode_toggle(); break;
+        case APP_ACTION_GAME_FLAGS: game_mode_set_flags((uint8_t)result.amount); break;
         default: break;
     }
     /* Bounded: a fast spin never queues more than a few taps per scan. */

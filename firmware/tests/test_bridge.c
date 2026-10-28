@@ -57,7 +57,7 @@ static void test_validation_sequence(void){
 }
 static void test_ages_settings_telemetry(void){
     app_menu_t m;app_bridge_t b;uint8_t p[32];app_menu_init(&m,NULL,NULL);app_bridge_init(&b,&m);
-    m.device=(app_device_snapshot_t){85,true,true,1,2,3,true,3,false,0,false,false};m.uptime_ms=12000;
+    m.device=(app_device_snapshot_t){85,true,true,1,2,3,true,3,false,0,false,false,false,0};m.uptime_ms=12000;
     packet(p,0x80,1,99);p[7]=1;CHECK(app_bridge_handle(&b,p,32,UINT32_MAX-1000u));
     CHECK(p[12]==85&&p[13]==3&&p[14]==1&&p[15]==2&&p[16]==3&&p[17]==1&&p[18]==3&&p[20]==12);
     snapshot(p,0x81,2,99);put32(p+22,299);CHECK(app_bridge_handle(&b,p,32,UINT32_MAX-500u));
