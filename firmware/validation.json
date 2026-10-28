@@ -36,6 +36,22 @@
     ],
     "previews_regenerated": true,
     "studio_tests": "server/qmk_media/qmk_bridge/protocol/imaging: 45 passed under POSIX shims; macOS-only modules not runnable natively on Windows",
-    "menu_pages": 8
+    "menu_pages": 8,
+    "firmware_built": {
+      "date": "2026-10-28",
+      "source_commit": "2b44440",
+      "target": "a_jazz/ak820pro:studio DASHBOARD_BACKEND=qp LCD_PANEL=v1 SKIP_GIT=yes",
+      "toolchain": "Arm GNU Toolchain 13.2.Rel1 (GCC 13.2.1 20231009), MSYS2 make 4.4.1, qmk CLI venv",
+      "bin_sha256": "eed4d94541e78392ba7ab58872695d1cd97dbd85bebf48556c742ce4d9c0f0f8",
+      "bin_bytes": 262144,
+      "linked_symbols_verified": [
+        "sn32f2xx_set_scan_rows",
+        "scan_rows_per_tick",
+        "game_mode_process",
+        "app_socd_event",
+        "debounce (asym_eager_defer_pk.o)"
+      ],
+      "flashed": false
+    }
   }
 }

@@ -2,7 +2,7 @@
 
 This is the **studio-v3.3** source for the AJAZZ AK820 Pro, built on [fpb/qmk_firmware](https://github.com/fpb/qmk_firmware) at commit `8777e05bd03182565052850fab2afd1d34de1e77`. It contains the changed/added keyboard sources as an overlay, a patch against that exact upstream revision, and one small patch to the upstream SN32 LED/matrix driver. It is not a complete QMK checkout.
 
-**studio-v3.2** (the previous snapshot, `source-manifest.json`) is the last image tested on one keyboard, on 11 October 2026. **studio-v3.3 adds game mode and the new home faces and has not been flashed yet**: compilation and the CPU tests pass, the on-device behaviour is unverified. **No firmware binary, stock firmware, device dump or flasher executable is distributed here.**
+**studio-v3.2** (the previous snapshot, `source-manifest.json`) is the last image tested on one keyboard, on 11 October 2026. **studio-v3.3 adds game mode and the new home faces and has not been flashed yet**: it compiles (256 KiB image, SHA-256 `eed4d945…c0f0f8`, see `validation.json`) and the CPU tests pass, but the on-device behaviour is unverified. **No firmware binary, stock firmware, device dump or flasher executable is distributed here.**
 
 ## Features and current limits
 
