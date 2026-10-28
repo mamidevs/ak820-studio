@@ -21,8 +21,6 @@ typedef enum {
     APP_PAGE_BOOT = 0,
     APP_PAGE_HOME,
     APP_PAGE_MENU,
-    APP_PAGE_CODEX,
-    APP_PAGE_CLAUDE,
     APP_PAGE_LIGHT,
     APP_PAGE_KNOB,
     APP_PAGE_DISPLAY,
@@ -33,7 +31,7 @@ typedef enum {
     APP_PAGE_COUNT
 } app_page_t;
 
-#define APP_MENU_ITEM_COUNT 10u /* every page except BOOT and MENU */
+#define APP_MENU_ITEM_COUNT 8u /* every page except BOOT and MENU */
 
 typedef enum {
     APP_EVENT_TICK = 0,
@@ -144,6 +142,10 @@ typedef struct {
     void (*icon)(void *user, int16_t x, int16_t y, uint8_t id, uint8_t size, uint16_t rgb565);
 } app_renderer_t;
 
+/* Codex / Claude Code usage as Studio still sends it over the bridge. The
+ * screen no longer shows it anywhere (no page, no face): the keyboard mostly
+ * runs on Bluetooth and the dongle, where this data cannot arrive. Kept so the
+ * bridge protocol and the validation rules stay unchanged. */
 typedef struct {
     bool weekly_available;
     uint8_t weekly_used_percent;

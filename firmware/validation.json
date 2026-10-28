@@ -23,9 +23,9 @@
     "compiler": "GCC 16.2.0 (WinLibs, Windows); sanitizers not available, CI runs clang ASan/UBSan",
     "cpu_tests": {
       "menu_suites": 10,
-      "menu_assertions": 117605,
+      "menu_assertions": 103885,
       "bridge_checks": 121,
-      "raster_checks": 2665,
+      "raster_checks": 2569,
       "idle_checks": 101,
       "idle_bands_per_minute": 4,
       "socd_checks": 135
@@ -35,6 +35,7 @@
       "matrix_fast_scan.diff"
     ],
     "previews_regenerated": true,
-    "studio_tests": "server/qmk_media/qmk_bridge/protocol/imaging: 45 passed under POSIX shims; macOS-only modules not runnable natively on Windows"
+    "studio_tests": "server/qmk_media/qmk_bridge/protocol/imaging: 45 passed under POSIX shims; macOS-only modules not runnable natively on Windows",
+    "menu_pages": 8
   }
 }

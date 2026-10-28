@@ -91,7 +91,7 @@
     {
       "patch": "studio-v3.3.patch",
       "target": "qmk root (keyboards/a_jazz/ak820pro)",
-      "sha256": "c5df3a677ba6d7633f66f771ef3164c2dbd314051c14feaf6f91af5ec72e0ab7",
+      "sha256": "b4aceac9f150b0388b4bb6cb1c6c75a25165d827835f824030aad9ee64ae3672",
       "result": "applies cleanly to the pinned commit"
     },
     {

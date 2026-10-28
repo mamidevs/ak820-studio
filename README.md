@@ -14,7 +14,7 @@ The preview uses illustrative data rendered by the actual C screen code; it is n
 
 | Component | Current scope |
 | --- | --- |
-| LCD firmware | Color dashboard with clock and status faces (or an uploaded GIF), icon menu, device and screen settings, knob modes and local lighting controls. Codex/Claude quota pages stay in the menu. |
+| LCD firmware | Color dashboard with clock and status faces (or an uploaded GIF), icon menu, device and screen settings, knob modes and local lighting controls. The Codex/Claude quota screens were removed from the keyboard; Studio still shows that data on the desktop. |
 | Game mode | Fn + G or the Oyun menu page: routes to the 2.4 GHz dongle, forces the Windows layer with Win lock, static lighting, a quiet LCD, denser key scanning and optional Snap Tap (SOCD). Eager per-key debounce applies to every mode. See [the latency notes](docs/GAME-MODE-ARASTIRMA.md). |
 | Local Studio | Loopback web interface, battery/charging/connection telemetry, screen power and sleep controls. |
 | Codex | Finite reads from the locally installed Codex app-server using the existing signed-in account. |

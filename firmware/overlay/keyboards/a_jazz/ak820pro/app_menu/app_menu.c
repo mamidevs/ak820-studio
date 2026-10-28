@@ -45,8 +45,6 @@ typedef struct {
 static const item_t items[APP_MENU_ITEM_COUNT] = {
     {APP_PAGE_HOME, "Ana ekran", "Ana ekran", "Saat · durum · GIF", APP_ICON_HOME, LIME},
     {APP_PAGE_GAME, "Oyun modu", "Oyun", "2.4G · Snap Tap · hız", APP_ICON_SPEED, RED},
-    {APP_PAGE_CODEX, "Codex", "Codex", "5 saat · 7 gün kalan", APP_ICON_CODEX, CYAN},
-    {APP_PAGE_CLAUDE, "Claude Code", "Claude", "5 saat · 7 gün kalan", APP_ICON_CLAUDE, CORAL},
     {APP_PAGE_LIGHT, "Işık", "Işık", "Efekt · renk · parlaklık", APP_ICON_LIGHT, AMBER},
     {APP_PAGE_KNOB, "Düğme modu", "Düğme", "Ses · medya · zoom", APP_ICON_KNOB, VIOLET},
     {APP_PAGE_DISPLAY, "Ekran", "Ekran", "Uyku · yüz · görsel", APP_ICON_DISPLAY, SKY},
@@ -484,11 +482,6 @@ app_event_result_t app_menu_handle(app_menu_t *app, app_event_t event) {
                     focus = focus < 0 ? 0 : focus > last ? last : focus;
                     if ((uint8_t)focus != app->focus) { app->focus = (uint8_t)focus; app->dirty = true; }
                 }
-            } else if (app->page == APP_PAGE_CODEX || app->page == APP_PAGE_CLAUDE) {
-                /* The two quota pages flip like cards. */
-                const app_page_t next = app->page == APP_PAGE_CODEX ? APP_PAGE_CLAUDE : APP_PAGE_CODEX;
-                for (uint8_t i = 0; i < APP_MENU_ITEM_COUNT; i++) if (items[i].page == next) app->selected = i;
-                go(app, next);
             }
             break;
         }
@@ -561,27 +554,6 @@ static uint16_t hsv(uint8_t hue, uint8_t sat, uint8_t val) {
 }
 
 /* ------------------------------------------------------------ formatting */
-
-static bool fresh(const app_menu_t *app, const app_usage_snapshot_t *s) {
-    return app->host_link == APP_LINK_LIVE && s->age_seconds < APP_USAGE_FRESH_SECONDS;
-}
-static bool has_data(const app_usage_snapshot_t *s) { return s->weekly_available || s->short_available; }
-
-/* compact: fits the 34 px under a home ring. */
-static void countdown(const app_menu_t *app, uint32_t reset, char *b, size_t size, bool compact) {
-    const uint32_t now = app_menu_now_epoch(app);
-    if (!reset || !now) { (void)snprintf(b, size, compact ? "—" : "Yenilenme bilinmiyor"); return; }
-    if (reset <= now) { (void)snprintf(b, size, compact ? "Şimdi" : "Yenileniyor"); return; }
-    const uint32_t delta = reset - now, minutes = delta / 60u + (delta % 60u != 0u);
-    if (minutes / 1440u > 99u) (void)snprintf(b, size, "99g+");
-    else if (minutes >= 1440u) (void)snprintf(b, size, "%lug %lusa", (unsigned long)(minutes / 1440u), (unsigned long)((minutes % 1440u) / 60u));
-    else if (minutes >= 60u) (void)snprintf(b, size, "%lusa %ludk", (unsigned long)(minutes / 60u), (unsigned long)(minutes % 60u));
-    else (void)snprintf(b, size, "%ludk", (unsigned long)minutes);
-}
-
-static uint16_t quota_color(uint8_t remaining, uint16_t accent) {
-    return remaining <= 10u ? DANGER : remaining <= 25u ? WARN : accent;
-}
 
 static const char *route_name(const app_device_snapshot_t *d) {
     return d->route == 0 ? "USB" : d->route == 1 ? "Bluetooth" : d->route == 2 ? "2.4 GHz" : "Bilinmiyor";
@@ -765,8 +737,8 @@ static void page_home(app_menu_t *app) {
     local_time_t t;
     if (d->game_mode) { page_game_face(app); return; }
     if (app->face == APP_FACE_STATUS) { page_status_face(app); return; }
-    /* Clock face. The Codex/Claude quotas moved to their menu pages: they only
-     * arrive over USB, and this keyboard mostly runs on Bluetooth or the dongle. */
+    /* Clock face. No quota data anywhere on the screen any more: it only
+     * arrives over USB, and this keyboard mostly runs on Bluetooth or the dongle. */
     status_bar(app, false);
     /* The 27 px digits start on an 8-row band boundary so a minute change
      * re-sends four bands, not five (see test_idle). */
@@ -829,37 +801,6 @@ static void chip(app_menu_t *app, int16_t right_x, int16_t y, const char *s, uin
     const int16_t w = (int16_t)(width(s, F_SMALL) + 10);
     rrect(app, (int16_t)(right_x - w), y, (uint16_t)w, 14, 7, mix(c, BG, 50));
     text(app, (int16_t)(right_x - w + 5), (int16_t)(y + 1), s, c, F_SMALL);
-}
-
-static void usage_section(app_menu_t *app, int16_t y, const char *label, bool available, uint8_t used, uint32_t reset, uint16_t accent, bool live) {
-    char b[24];
-    rrect(app, 4, y, 120, 47, 10, SURFACE);
-    text(app, 12, (int16_t)(y + 5), label, MUTED, F_SMALL);
-    if (available) {
-        const uint8_t remaining = (uint8_t)(100u - used);
-        const uint16_t color = live ? quota_color(remaining, accent) : MUTED;
-        (void)snprintf(b, sizeof(b), "%u%%", remaining);
-        right(app, 117, (int16_t)(y + 2), b, color, F_BIG);
-        countdown(app, reset, b, sizeof(b), false);
-        icon(app, APP_ICON_RESET, 12, (int16_t)(y + 20), 10, DIM);
-        text(app, 24, (int16_t)(y + 19), b, TEXT, F_SMALL);
-        bar(app, 12, (int16_t)(y + 35), 104, 5, (uint16_t)(remaining * 10u), live ? color : DIM);
-    } else {
-        right(app, 117, (int16_t)(y + 2), "—", DIM, F_BIG);
-        text(app, 12, (int16_t)(y + 19), "Veri yok", DIM, F_SMALL);
-        bar(app, 12, (int16_t)(y + 35), 104, 5, 0, DIM);
-    }
-}
-
-static void page_usage(app_menu_t *app, const app_usage_snapshot_t *s, const item_t *item) {
-    header(app, item, false);
-    if (!has_data(s)) chip(app, 124, 4, "Veri yok", DIM);
-    else if (app->host_link != APP_LINK_LIVE) chip(app, 124, 4, "Bağsız", WARN);
-    else if (s->age_seconds >= APP_USAGE_FRESH_SECONDS) chip(app, 124, 4, "Eski", WARN);
-    else chip(app, 124, 4, "Canlı", OK);
-    const bool live = fresh(app, s);
-    usage_section(app, 25, "5 saatlik", s->short_available, s->short_used_percent, s->short_resets_at, item->color, live);
-    usage_section(app, 77, "Haftalık", s->weekly_available, s->weekly_used_percent, s->weekly_resets_at, item->color, live);
 }
 
 /* One list row; returns the x where a right-aligned value should end. */
@@ -1079,8 +1020,6 @@ void app_menu_render(app_menu_t *app) {
         case APP_PAGE_BOOT: page_boot(app); break;
         case APP_PAGE_HOME: page_home(app); break;
         case APP_PAGE_MENU: page_menu(app); break;
-        case APP_PAGE_CODEX: page_usage(app, &app->codex, item_for(APP_PAGE_CODEX)); break;
-        case APP_PAGE_CLAUDE: page_usage(app, &app->claude, item_for(APP_PAGE_CLAUDE)); break;
         case APP_PAGE_LIGHT: page_light(app); break;
         case APP_PAGE_KNOB: page_knob(app); break;
         case APP_PAGE_DISPLAY: page_display(app); break;

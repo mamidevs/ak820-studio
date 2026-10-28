@@ -286,13 +286,9 @@ static void test_menu_navigation(void) {
     }
     CHECK(app.selected == 0u);
 
-    /* The two quota pages flip with the knob and keep the menu in sync. */
-    while (app_menu_item_page(app.selected) != APP_PAGE_CODEX) (void)rotate(&app, 1);
-    const uint8_t codex_item = app.selected;
-    (void)press(&app);
-    CHECK(app.page == APP_PAGE_CODEX);
-    CHECK(rotate(&app, 1).action == APP_ACTION_NONE && app.page == APP_PAGE_CLAUDE);
-    CHECK(rotate(&app, -1).action == APP_ACTION_NONE && app.page == APP_PAGE_CODEX && app.selected == codex_item);
+    /* No quota pages exist any more: every item is one of the eight pages. */
+    for (uint8_t i = 0; i < APP_MENU_ITEM_COUNT; i++)
+        CHECK(app_menu_item_page(i) != APP_PAGE_BOOT && app_menu_item_page(i) != APP_PAGE_MENU);
 
     fn_press(&app);
     CHECK(!app.menu_active && app.page == APP_PAGE_HOME);
@@ -450,12 +446,8 @@ static void test_link_controls(void) {
     fn_press(&app); /* back home */
     CHECK(app.page == APP_PAGE_HOME);
     render(&app, &r);
-    /* Home keeps the clock and the link; the quota lives on its own page now. */
+    /* Home keeps the clock and the link; quota numbers are never drawn. */
     CHECK(seen(&r, "19:42") && seen(&r, "BT 1 · Windows") && !seen(&r, "95%"));
-    open_page(&app, APP_PAGE_CLAUDE);
-    render(&app, &r);
-    CHECK(seen(&r, "95%") && seen(&r, "Bağsız"));
-    fn_press(&app); /* back home */
     open_page(&app, APP_PAGE_DEVICE);
     render(&app, &r);
     CHECK(seen(&r, "Kablo yok"));
@@ -482,24 +474,26 @@ static void test_usage_honesty(void) {
     app.host_link = APP_LINK_LIVE;
     s.age_seconds = 2;
     CHECK(app_menu_set_codex_snapshot(&app, &s));
+    CHECK(app_menu_set_claude_snapshot(&app, &s));
+    /* Accepted for the bridge protocol, drawn nowhere: no face, no page. */
     render(&app, &r);
-    CHECK(!seen(&r, "6%") && !seen(&r, "7 gün"));
+    CHECK(!seen(&r, "6%") && !seen(&r, "7 gün") && !seen(&r, "94"));
     app.face = APP_FACE_STATUS;
     render(&app, &r);
-    CHECK(!seen(&r, "6%") && seen(&r, "Bağlantı"));
+    CHECK(!seen(&r, "6%") && seen(&r, "Bağlantı") && seen(&r, "Canlı")); /* "Canlı" = the Studio link */
     app.face = APP_FACE_CLOCK;
-    open_page(&app, APP_PAGE_CODEX);
-    render(&app, &r);
-    /* Only the weekly window exists: the missing 5-hour window is a dash,
-     * never "100%". */
-    CHECK(seen(&r, "6%") && seen(&r, "Canlı") && seen(&r, "—") && !seen(&r, "100%"));
-    app.host_link = APP_LINK_STALE;
-    render(&app, &r);
-    CHECK(seen(&r, "Bağsız") && !seen(&r, "Canlı"));
-    app.host_link = APP_LINK_LIVE;
-    app.codex.age_seconds = 300u;
-    render(&app, &r);
-    CHECK(seen(&r, "Eski"));
+    fn_press(&app);
+    for (uint8_t i = 0; i < APP_MENU_ITEM_COUNT; i++) {
+        if (app_menu_item_page(app.selected) != APP_PAGE_HOME) {
+            (void)press(&app);
+            render(&app, &r);
+            CHECK(!seen(&r, "6%") && !seen(&r, "Codex") && !seen(&r, "Claude") && !seen(&r, "Claude Code"));
+            (void)back(&app);
+        }
+        (void)rotate(&app, 1);
+    }
+    fn_press(&app);
+    CHECK(app.page == APP_PAGE_HOME);
     s.weekly_used_percent = 101u;
     CHECK(!app_menu_set_codex_snapshot(&app, &s));
     CHECK(app.codex.weekly_used_percent == 94u);
@@ -509,11 +503,11 @@ static void test_usage_honesty(void) {
     CHECK(app_menu_set_codex_snapshot(&app, &s));
     CHECK(app.codex.observed_label[15] == '\0');
     render(&app, &r);
-    CHECK(seen(&r, "100%"));
+    CHECK(!seen(&r, "100%"));
     CHECK(app_menu_set_codex_snapshot(&app, NULL));
     CHECK(!app.codex.weekly_available && !app.codex.short_available && app.codex.age_seconds == UINT32_MAX);
     render(&app, &r);
-    CHECK(seen(&r, "Veri yok"));
+    CHECK(!seen(&r, "Veri yok"));
 }
 
 static void test_no_driver_required(void) {

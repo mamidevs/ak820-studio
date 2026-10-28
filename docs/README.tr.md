@@ -19,7 +19,7 @@ Panel: [127.0.0.1:8765](http://127.0.0.1:8765). Kurulumdan sonra `AK820 Studio.c
 ## Klavye
 
 - Fn + düğmeye basma menüyü açar/kapatır. Çevirme seçimi, basma ilgili sayfayı açmayı sağlar.
-- Ana ekranda saat yüzü veya durum yüzü (pil, bağlantı, sistem, Studio) bulunur; Fn + çevir ile değişir. Yüklü bir GIF varsa Fn + Del ile ana ekranın yerine oynar. Codex/Claude kotaları ana ekrandan kaldırıldı; menüdeki kendi sayfalarında kalır.
+- Ana ekranda saat yüzü veya durum yüzü (pil, bağlantı, sistem, Studio) bulunur; Fn + çevir ile değişir. Yüklü bir GIF varsa Fn + Del ile ana ekranın yerine oynar. Codex/Claude kota ekranları klavyeden tamamen kaldırıldı (menüde sayfaları yok); Studio masaüstünde bu veriyi göstermeye devam eder, klavyeye gönderilen paketler kabul edilir ama çizilmez.
 - Işık sayfası klavyenin RGB ayarlarını yönetir; düğme modu ve ekran ayarları da menüdedir.
 - Canlı kullanım verisi USB kablosu üzerinden gider. Bluetooth/2.4 GHz bu veri kanalını taşımaz; kablo yokken önceki veri eskimiş olarak gösterilir.
 

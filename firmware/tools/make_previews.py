@@ -22,8 +22,8 @@ BUILD = HERE / 'build'
 SOURCES = ['app_menu.c', 'app_raster.c', 'app_font.c', 'app_icons.c']
 
 TICK, FN, PRESS, ROTATE, BACK = range(5)
-PAGES = {'boot': 0, 'home': 1, 'menu': 2, 'codex': 3, 'claude': 4, 'light': 5,
-         'knob': 6, 'display': 7, 'device': 8, 'shortcuts': 9, 'link': 10, 'game': 11}
+PAGES = {'boot': 0, 'home': 1, 'menu': 2, 'light': 3, 'knob': 4, 'display': 5,
+         'device': 6, 'shortcuts': 7, 'link': 8, 'game': 9}
 GAME_DEFAULTS = 0x02 | 0x08 | 0x10  # APP_GAME_AUTO_24G | WIN_LAYOUT | RGB_STATIC
 
 
@@ -63,13 +63,10 @@ SCENES = [
     ('home-game', 1, [('game', 1), ('gameflags', GAME_DEFAULTS | 0x04), ('route', 2), ('os', 2)]),
     ('home-stale', 2, []),
     ('home-empty', 0, []),
-    ('menu', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 4)]),
+    ('menu', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 2)]),
     ('menu-game', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 1)]),
     ('game', 1, [('menu', 1), ('page', PAGES['game']), ('focus', 1), ('gameflags', GAME_DEFAULTS)]),
     ('game-on', 1, [('menu', 1), ('page', PAGES['game']), ('focus', 3), ('game', 1), ('gameflags', GAME_DEFAULTS | 0x04), ('route', 2), ('os', 2)]),
-    ('menu-codex', 1, [('menu', 1), ('page', PAGES['menu']), ('selected', 2)]),
-    ('codex', 1, [('menu', 1), ('page', PAGES['codex'])]),
-    ('claude-stale', 2, [('menu', 1), ('page', PAGES['claude'])]),
     ('light', 1, [('menu', 1), ('page', PAGES['light']), ('focus', 4)]),
     ('light-edit', 1, [('menu', 1), ('page', PAGES['light']), ('focus', 3), ('editing', 1)]),
     ('knob', 1, [('menu', 1), ('page', PAGES['knob']), ('focus', 2)]),
