@@ -2,7 +2,7 @@
 
 This is the **studio-v3.3** source for the AJAZZ AK820 Pro, built on [fpb/qmk_firmware](https://github.com/fpb/qmk_firmware) at commit `8777e05bd03182565052850fab2afd1d34de1e77`. It contains the changed/added keyboard sources as an overlay, a patch against that exact upstream revision, and one small patch to the upstream SN32 LED/matrix driver. It is not a complete QMK checkout.
 
-**studio-v3.2** (the previous snapshot, `source-manifest.json`) is the last image tested on one keyboard, on 11 October 2026. **studio-v3.3 adds game mode and the new home faces and has not been flashed yet**: it compiles (256 KiB image, SHA-256 `eed4d945…c0f0f8`, see `validation.json`) and the CPU tests pass, but the on-device behaviour is unverified. **No firmware binary, stock firmware, device dump or flasher executable is distributed here.**
+**studio-v3.2** (the previous snapshot, `source-manifest.json`) is the last image tested on one keyboard, on 11 October 2026. **studio-v3.3** adds game mode and the new home faces. It was built (256 KiB image, SHA-256 `eed4d945…c0f0f8`) and flashed on the same keyboard on 28 October 2026 with SonixFlasherC (flash checksum 0x90c3 verified); the owner reports game mode, the dongle switch and the new screens working. See `validation.json` for what was and was not checked. **No firmware binary, stock firmware, device dump or flasher executable is distributed here.**
 
 ## Features and current limits
 
@@ -15,7 +15,7 @@ This is the **studio-v3.3** source for the AJAZZ AK820 Pro, built on [fpb/qmk_fi
 - Screen power, sleep duration, connection selection and macOS/Windows layout controls. Some settings are session-only; the existing debounced RGB persistence remains in the upstream keyboard implementation.
 - Media playback from the external flash is in the source and Studio can now upload a GIF into the dedicated region (`0xCE0000`, header committed after CRC verification). **This upload path has not been run on hardware yet.** Set `AK820_QMK_MEDIA=0` for Studio to refuse it again.
 
-Still needing hardware validation: the software route switch to the dongle while the physical slider sits on Bluetooth (the slider is also wired to the CH582F), the two-rows-per-period matrix scan (watch for ghosting/double presses), the GIF upload, the on-screen pairing, host brightness/zoom behaviour across operating systems, and exact LCD performance on other hardware revisions. Compilation and CPU tests do not establish compatibility with another keyboard or panel revision.
+Reported working on 28 October 2026 (first functional check, no measurements): game mode entry/exit, the software route switch to the dongle, the new home faces. Still open: a scan-rate measurement (`qmk console`), longer ghosting/double-press checks with two rows per period, the GIF upload, the on-screen pairing, host brightness/zoom behaviour across operating systems, and exact LCD performance on other hardware revisions. Compilation and CPU tests do not establish compatibility with another keyboard or panel revision.
 
 ## Source map
 

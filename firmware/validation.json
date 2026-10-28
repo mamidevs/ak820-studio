@@ -56,7 +56,7 @@
         "tool": "SonixFlasherC 2.0.8 (MSYS2 mingw-w64-ucrt-x86_64-sonixflasher)",
         "device": "SN32F29X 0c45:7140, previous flash checksum 0x141b",
         "result": "erase + program + verify OK, flash checksum 0x90c3, device re-enumerated as 0c45:8009 within 2 s",
-        "hardware_behaviour_tested": false
+        "hardware_behaviour_tested": "owner-reported on 2026-10-28: typing, game mode on/off, dongle switch and new screens working; no scan-rate measurement, no long ghosting check, GIF upload not tried"
       }
     }
   }

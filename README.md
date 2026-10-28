@@ -22,7 +22,7 @@ The preview uses illustrative data rendered by the actual C screen code; it is n
 | Connection management | Connect, disconnect and refresh controls, plus a local CLI. Disconnect stops forwarding; it does not sign out of an account. |
 | Image tools | Local PNG/JPEG/WebP/GIF import, crop, adjustments and previews. Stock-firmware transport is retained separately. |
 
-The last hardware-tested snapshot is **studio-v3.2**, built and flashed on one AK820 Pro on **11 October 2026**. The recorded flash checksum and live USB bridge were verified then. The current source (**studio-v3.3**, game mode and the new home faces) passes the CPU tests but **has not been flashed yet**; its on-device behaviour, in particular the software switch to the 2.4 GHz dongle and the faster matrix scan, still needs a hardware check. Nothing here is a claim that every AK820 Pro revision is compatible.
+The last hardware-tested snapshot is **studio-v3.2**, built and flashed on one AK820 Pro on **11 October 2026**. The recorded flash checksum and live USB bridge were verified then. The current source (**studio-v3.3**, game mode and the new home faces) was flashed on the same keyboard on **28 October 2026** (SonixFlasherC, checksum verified) and the owner reports game mode, the dongle switch and the new screens working. That is a first functional check, not a measurement: scan-rate numbers, long-session ghosting checks and the GIF upload are still open. Nothing here is a claim that every AK820 Pro revision is compatible.
 
 ## Current limits
 

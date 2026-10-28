@@ -1,6 +1,6 @@
 # AK820 Studio — kullanım ve durum
 
-Bu depo, AJAZZ AK820 Pro için hazırlanan yerel macOS panelini ve özel QMK ekran kaynaklarını içerir. Arayüz Türkçedir. Donanımda son doğrulanan sürüm **studio-v3.2**; 11 Ekim 2026'da tek bir cihazda yükleme checksum'u ve canlı USB köprüsü doğrulanmıştır. Güncel kaynak **studio-v3.3** (oyun modu, yeni ana ekran yüzleri) CPU testlerinden geçer ama **henüz klavyeye yüklenmedi**; özellikle yazılımla 2.4 GHz'e geçiş ve hızlı matris taraması donanımda denenmelidir. Başka cihaz revizyonları için uyumluluk garantisi verilmez.
+Bu depo, AJAZZ AK820 Pro için hazırlanan yerel macOS panelini ve özel QMK ekran kaynaklarını içerir. Arayüz Türkçedir. Donanımda son doğrulanan sürüm **studio-v3.2**; 11 Ekim 2026'da tek bir cihazda yükleme checksum'u ve canlı USB köprüsü doğrulanmıştır. Güncel kaynak **studio-v3.3** (oyun modu, yeni ana ekran yüzleri) 28 Ekim 2026'da aynı klavyeye yüklendi (SonixFlasherC, checksum doğrulandı); oyun modu, 2.4 GHz geçişi ve yeni ekranlar kullanıcı tarafından çalışır bildirildi. Tarama hızı ölçümü, uzun süreli ghosting kontrolü ve GIF yükleme henüz yapılmadı. Başka cihaz revizyonları için uyumluluk garantisi verilmez.
 
 ## Başlatma
 
@@ -27,7 +27,7 @@ Panel: [127.0.0.1:8765](http://127.0.0.1:8765). Kurulumdan sonra `AK820 Studio.c
 
 **Fn + G** veya menüdeki **Oyun** sayfası açar/kapatır; durum EEPROM'da saklanır. Açılınca:
 
-- Klavye yazılımla **2.4 GHz alıcıya** geçer (çıkınca önceki Bluetooth yuvasına döner). Slider fiziksel olarak Bluetooth'ta kalsa da komut CH582F modülüne gider; bu geçiş donanımda henüz doğrulanmadı. "Oto 2.4G" açıkken slider'ı 2.4G'ye almak da oyun modunu açar, başka konuma almak kapatır.
+- Klavye yazılımla **2.4 GHz alıcıya** geçer (çıkınca önceki Bluetooth yuvasına döner). Slider fiziksel olarak Bluetooth'ta kalsa da komut CH582F modülüne gider; bu geçiş 28 Ekim 2026'da klavyede çalışır bildirildi. "Oto 2.4G" açıkken slider'ı 2.4G'ye almak da oyun modunu açar, başka konuma almak kapatır.
 - Mac düzenindeyse **Windows katmanı** geçici olarak etkin olur (EEPROM'a yazılmaz) ve **Win tuşu kilitlenir**; çıkınca anahtar konumu geri gelir.
 - RGB efekti **tek renge** sabitlenir, LCD'de sakin bir "OYUN" yüzü durur; GIF ve saat çizimi yapılmaz.
 - Tuş matrisi her LED PWM periyodunda **2 satır** okunur (tam tur ~1,4 ms; oyun modu dışında 1 satır, ~2,8 ms; eski firmware ~8 ms).
