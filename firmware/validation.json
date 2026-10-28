@@ -51,7 +51,13 @@
         "app_socd_event",
         "debounce (asym_eager_defer_pk.o)"
       ],
-      "flashed": false
+      "flashed": {
+        "date": "2026-10-28",
+        "tool": "SonixFlasherC 2.0.8 (MSYS2 mingw-w64-ucrt-x86_64-sonixflasher)",
+        "device": "SN32F29X 0c45:7140, previous flash checksum 0x141b",
+        "result": "erase + program + verify OK, flash checksum 0x90c3, device re-enumerated as 0c45:8009 within 2 s",
+        "hardware_behaviour_tested": false
+      }
     }
   }
 }
